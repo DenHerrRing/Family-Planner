@@ -92,6 +92,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   button,

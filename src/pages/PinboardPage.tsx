@@ -232,7 +232,7 @@ export function PinboardPage() {
         </div>
 
         {isParent && (
-          <div className="inline-flex rounded-xl bg-subtle p-1 text-xs font-semibold">
+          <div className="grid w-full grid-cols-3 rounded-xl bg-subtle p-1 text-xs font-semibold sm:inline-flex sm:w-auto">
             {(
               [
                 { id: 'all', label: 'Alle' },
@@ -244,12 +244,12 @@ export function PinboardPage() {
                 key={s.id}
                 type="button"
                 onClick={() => setScopeFilter(s.id)}
-                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 transition-colors ${
+                className={`flex min-w-0 items-center justify-center gap-1 rounded-lg px-2 py-1.5 transition-colors sm:px-3 ${
                   scopeFilter === s.id ? 'bg-surface text-ink shadow-xs' : 'text-muted'
                 }`}
               >
-                {s.id === 'parents' && <Lock className="h-3 w-3" />}
-                {s.label}
+                {s.id === 'parents' && <Lock className="h-3 w-3 shrink-0" />}
+                <span className="truncate">{s.label}</span>
               </button>
             ))}
           </div>

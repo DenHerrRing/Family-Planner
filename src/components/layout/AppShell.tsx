@@ -44,11 +44,11 @@ export function AppShell() {
   const location = useLocation();
 
   const visibleNav = NAV_ITEMS.filter((item) => !item.parentOnly || isParent);
-  // Keep mobile bottom nav compact (max 5 primary items; Familie accessible from top bar)
-  const mobileBottomNav = visibleNav.filter((item) => item.to !== '/familie').slice(0, 5);
+  // Keep all primary module tabs reachable on mobile (Familie & Profil is in the top-right avatar)
+  const mobileBottomNav = visibleNav.filter((item) => item.to !== '/familie');
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="min-h-screen w-full overflow-x-clip bg-canvas text-ink">
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex items-center gap-3 px-5 pt-6 pb-4">
@@ -160,7 +160,7 @@ export function AppShell() {
       </aside>
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface/90 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex w-full items-center justify-between gap-2 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur-md lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <img src="/icon.svg" alt="" className="h-8 w-8 shrink-0 rounded-lg" />
           <div className="min-w-0">
@@ -182,7 +182,7 @@ export function AppShell() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={toggleTheme}
@@ -204,15 +204,15 @@ export function AppShell() {
       </header>
 
       {/* Main Content */}
-      <main className="min-h-screen pb-24 lg:pb-10 lg:pl-64">
-        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main className="min-h-screen w-full min-w-0 pb-24 lg:pb-10 lg:pl-64">
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Outlet />
         </div>
       </main>
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-line bg-surface/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex w-full items-center justify-around border-t border-line bg-surface/95 px-1 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
         aria-label="Mobile Navigation"
       >
         {mobileBottomNav.map((item) => {
@@ -223,13 +223,13 @@ export function AppShell() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors ${
+                `flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-0.5 py-1 text-[10px] leading-none font-medium transition-colors ${
                   isActive ? 'text-accent font-semibold' : 'text-muted'
                 }`
               }
             >
-              <Icon className="h-5 w-5 shrink-0" />
-              <span className="truncate">{item.shortLabel}</span>
+              <Icon className="h-[19px] w-[19px] shrink-0" />
+              <span className="max-w-full truncate">{item.shortLabel}</span>
             </NavLink>
           );
         })}

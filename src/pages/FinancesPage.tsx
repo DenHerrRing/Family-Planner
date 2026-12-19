@@ -700,12 +700,12 @@ export function FinancesPage() {
       )}
 
       {/* Sub-Tabs */}
-      <div className="inline-flex rounded-xl bg-subtle p-1">
+      <div className="grid w-full grid-cols-3 rounded-xl bg-subtle p-1 sm:inline-flex sm:w-auto">
         {(
           [
-            { id: 'overview', label: 'Budget-Übersicht', icon: Coins },
-            { id: 'budgets', label: 'Monatsbudgets', icon: SlidersHorizontal },
-            { id: 'recurring', label: 'Fixkosten', icon: Repeat },
+            { id: 'overview', label: 'Budget-Übersicht', shortLabel: 'Übersicht', icon: Coins },
+            { id: 'budgets', label: 'Monatsbudgets', shortLabel: 'Budgets', icon: SlidersHorizontal },
+            { id: 'recurring', label: 'Fixkosten', shortLabel: 'Fixkosten', icon: Repeat },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -714,12 +714,13 @@ export function FinancesPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
                 tab === t.id ? 'bg-surface text-ink shadow-xs' : 'text-muted'
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span>{t.label}</span>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate sm:hidden">{t.shortLabel}</span>
+              <span className="hidden truncate sm:inline">{t.label}</span>
             </button>
           );
         })}
@@ -805,7 +806,7 @@ export function FinancesPage() {
                         <div className="flex shrink-0 items-center gap-1.5">
                           {row.limit > 0 && (
                             <span
-                              className={`tabular-nums rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              className={`tabular-nums whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
                                 over
                                   ? 'bg-berry-soft text-berry'
                                   : near

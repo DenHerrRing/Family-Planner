@@ -198,7 +198,7 @@ export function TasksPage() {
 
       {/* Status Tabs & Member Filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl bg-subtle p-1">
+        <div className="grid w-full grid-cols-3 rounded-xl bg-subtle p-1 sm:inline-flex sm:w-auto">
           {(
             [
               { id: 'open', label: 'Offen', count: counts.open },
@@ -210,13 +210,13 @@ export function TasksPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
                 statusFilter === tab.id ? 'bg-surface text-ink shadow-xs' : 'text-muted'
               }`}
             >
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
               <span
-                className={`tabular-nums rounded-full px-1.5 py-0.5 text-[11px] ${
+                className={`tabular-nums shrink-0 rounded-full px-1.5 py-0.5 text-[11px] ${
                   tab.id === 'pending_approval' && tab.count > 0
                     ? 'bg-honey-soft text-honey'
                     : 'bg-subtle text-muted'
