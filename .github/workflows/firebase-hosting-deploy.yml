@@ -1,10 +1,14 @@
-name: Deploy Family Planner to Firebase Hosting
+name: Deploy Family Planner to Firebase
 
 on:
   push:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build_and_deploy:
@@ -22,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Typecheck & Build
         run: npm run build
         env:
@@ -33,10 +40,28 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_USE_EMULATORS: "false"
 
-      - name: Deploy Hosting & Firestore Rules to Firebase
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      - name: Prepare Firebase credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT or VITE_FIREBASE_PROJECT_ID repository secret."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "${RUNNER_TEMP}/firebase-sa.json"
+          chmod 600 "${RUNNER_TEMP}/firebase-sa.json"
+
+      - name: Deploy Hosting, Firestore Rules & Indexes to Firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+        run: |
+          npx -y firebase-tools@13 deploy \
+            --only hosting,firestore \
+            --project "$FIREBASE_PROJECT_ID" \
+            --non-interactive
+
+      - name: Cleanup temporary credentials
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/firebase-sa.json"
