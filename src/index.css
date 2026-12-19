@@ -220,5 +220,5 @@
 }
 
 .animate-in {
-  animation: fadeSlideIn 0.22s ease-out both;
+  animation: fadeSlideIn 0.22s ease-out backwards;
 }

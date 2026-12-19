@@ -106,6 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      setLoading(true);
+
       try {
         await ensureUserProfile(firebaseUser);
       } catch (err) {

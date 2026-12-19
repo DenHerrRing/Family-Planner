@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -29,15 +30,20 @@ export function Modal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -46,7 +52,7 @@ export function Modal({
       }}
     >
       <div
-        className={`animate-in surface-card max-h-[90vh] w-full overflow-y-auto rounded-b-none p-5 sm:rounded-2xl sm:p-6 ${widthMap[maxWidth]}`}
+        className={`animate-in surface-card my-auto max-h-[calc(100dvh-3rem)] w-full overflow-y-auto rounded-2xl p-5 sm:p-6 ${widthMap[maxWidth]}`}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
@@ -64,6 +70,7 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
