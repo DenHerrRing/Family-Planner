@@ -21,7 +21,7 @@ export function MemberAvatar({
   showName = false,
   className = '',
 }: MemberAvatarProps) {
-  const hex = getMemberHex(member?.color ?? 'terracotta');
+  const hex = getMemberHex(member?.color ?? 'sage');
   const emoji = member?.avatarEmoji || '👤';
   const name = member?.displayName || 'Alle';
 

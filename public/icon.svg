@@ -1,9 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="30" fill="#D96B43"/>
-  <path d="M64 26L26 56V96C26 100.418 29.5817 104 34 104H94C98.4183 104 102 100.418 102 96V56L64 26Z" fill="#FAF8F5"/>
-  <circle cx="51" cy="67" r="7" fill="#D96B43"/>
-  <circle cx="77" cy="67" r="7" fill="#2F7D5B"/>
-  <path d="M40 90C40 82.8203 44.9249 77 51 77C57.0751 77 62 82.8203 62 90V94H40V90Z" fill="#D96B43"/>
-  <path d="M66 90C66 82.8203 70.9249 77 77 77C83.0751 77 88 82.8203 88 90V94H66V90Z" fill="#2F7D5B"/>
-  <circle cx="64" cy="54" r="5" fill="#C88A1E"/>
+  <defs>
+    <linearGradient id="scandiBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#349B75"/>
+      <stop offset="100%" stop-color="#237457"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#scandiBg)"/>
+  <path d="M64 27L27 56.5V95C27 99.4183 30.5817 103 35 103H93C97.4183 103 101 99.4183 101 95V56.5L64 27Z" fill="#F5F8F6"/>
+  <path d="M84 30C93 30 98 35 98 44C89 44 84 39 84 30Z" fill="#8FE0BC"/>
+  <circle cx="51" cy="67" r="7" fill="#2D8A68"/>
+  <circle cx="77" cy="67" r="7" fill="#1D8CC4"/>
+  <path d="M40 90C40 82.8203 44.9249 77 51 77C57.0751 77 62 82.8203 62 90V94H40V90Z" fill="#2D8A68"/>
+  <path d="M66 90C66 82.8203 70.9249 77 77 77C83.0751 77 88 82.8203 88 90V94H66V90Z" fill="#1D8CC4"/>
+  <circle cx="64" cy="54" r="5" fill="#F59E0B"/>
 </svg>

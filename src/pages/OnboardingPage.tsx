@@ -20,7 +20,7 @@ export function OnboardingPage() {
   // Create state
   const [familyName, setFamilyName] = useState('');
   const [creatorName, setCreatorName] = useState(profile?.displayName || user?.displayName || '');
-  const [color, setColor] = useState<string>('terracotta');
+  const [color, setColor] = useState<string>('sage');
   const [emoji, setEmoji] = useState<string>('🦊');
   const [seedDemoData, setSeedDemoData] = useState<boolean>(isUsingEmulators);
 

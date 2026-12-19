@@ -49,16 +49,16 @@ src/
     └── FamilySettingsPage.tsx    # Eigenes Profil, Mitglieder, Kinder-Profile & Einladungen
 ```
 
-## 3. Design-System („Warm Nordic Family Hearth“)
+## 3. Design-System („Scandi Botanical Home“)
 
 Definiert in [`src/index.css`](../../src/index.css):
 
-- **Typografie:** `Fraunces` (Display/Wordmark/Begrüßung) + `Plus Jakarta Sans` (UI, Formulare, Tabellen mit `tabular-nums` für Beträge).
+- **Typografie:** `Outfit` (Display/Wordmark/Überschriften, moderne geometrische Sans-Serif ohne Serifen) + `Plus Jakarta Sans` (UI, Formulare, Tabellen mit `tabular-nums` für Beträge).
 - **Farbsystem:**
-  - **Hellmodus:** Alabaster-Leinen (`#FAF8F5`), warme weiße Karten (`#FFFFFF`), Sand-Subtle (`#F3EFE9`), Espresso-Ink (`#1F1D1A`).
-  - **Dunkelmodus:** Warmes Anthrazit (`#141311`), erhöhte Carbon-Karten (`#1E1C19`), warmes Cremeweiß (`#F5F2EC`). Bewusst **kein** Violett/Lila auf Dunkel.
-  - **Semantik:** Terrakotta (`#D96B43` / `#E8815B`) als Primärakzent, Salbei (`#2F7D5B` / `#4EB285`) für Erfolg/Einnahmen/Online, Honig (`#B87C14` / `#E5AD45`) für Freigaben/Sterne/Warnungen, Ozean (`#2E6F8E` / `#5CA7C9`) für Sparziele/Kontakte, Beere (`#C4453E` / `#E66E67`) für Budgetüberschreitung/Löschen/Eltern-Badge.
-- **Gestaltungsprinzipien:** Klare Hierarchie, keine überverschachtelten Karten, keine dekorativen Verlaufstexte oder Gitter-Hintergründe, konsistente Fokus-Ringe und responsive Abstände.
+  - **Hellmodus:** Luftiges Scandi-Weiß (`#F5F8F6`), reinweiße weich abgerundete Karten (`#FFFFFF`, `border-radius: 1.25rem`), sanfte Nebelflächen (`#EDF3EF`), tiefes Tannen-Anthrazit (`#14221D`).
+  - **Cozy Dunkelmodus:** Ruhiges Tannen-Schiefer (`#0F1513`), erhöhte Karten (`#161F1C`), sanfte Kontrastflächen (`#1F2B27`), klares Hellweiß (`#EFF5F2`) und hellgrauer Sekundärtext (`#98ADA4`).
+  - **Semantik:** Eukalyptus-Grün (`#2D8A68` / `#3FB98C`) als Primärakzent, Salbei-Grün (`#25855A` / `#44C48E`) für Erfolg/Im-Budget/Online, Sonnengelb (`#D98218` / `#F2B146`) für Freigaben/Sterne/Warnungen, Himmelblau (`#1D8CC4` / `#4AB4E8`) für Sparziele/Kontakte, Korall-Beere (`#E05263` / `#F06D7D`) für Budgetüberschreitung/Löschen/Eltern-Badge.
+- **Gestaltungsprinzipien:** Modern & familiär, freundliche runde Karten, kompakte Familien-Mitglieder-Avatare in der Desktop-Sidebar, rechtsbündige Primär- und Speicher-Buttons, konsistente Fokus-Ringe und responsive 1-Spalten-Grids (`grid-cols-1`) auf Mobilgeräten.
 
 ## 4. Technische Besonderheiten & bekannte Hinweise
 

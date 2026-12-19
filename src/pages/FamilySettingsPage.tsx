@@ -37,7 +37,7 @@ export function FamilySettingsPage() {
 
   // Own profile edit
   const [myName, setMyName] = useState(currentMember?.displayName ?? '');
-  const [myColor, setMyColor] = useState(currentMember?.color ?? 'terracotta');
+  const [myColor, setMyColor] = useState(currentMember?.color ?? 'sage');
   const [myEmoji, setMyEmoji] = useState(currentMember?.avatarEmoji ?? '🦊');
   const [profileSaved, setProfileSaved] = useState(false);
 

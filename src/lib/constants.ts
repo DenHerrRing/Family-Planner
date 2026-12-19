@@ -1,12 +1,12 @@
 export const MEMBER_COLORS = [
-  { id: 'terracotta', label: 'Terrakotta', hex: '#D96B43' },
-  { id: 'sage', label: 'Salbei', hex: '#2F7D5B' },
-  { id: 'ocean', label: 'Ozean', hex: '#2E6F8E' },
-  { id: 'honey', label: 'Honig', hex: '#C88A1E' },
-  { id: 'berry', label: 'Beere', hex: '#B94A5A' },
-  { id: 'olive', label: 'Olive', hex: '#687A3C' },
-  { id: 'slate', label: 'Schiefer', hex: '#52606D' },
-  { id: 'coral', label: 'Koralle', hex: '#D95D5D' },
+  { id: 'sage', label: 'Eukalyptus', hex: '#2D8A68' },
+  { id: 'ocean', label: 'Himmelblau', hex: '#1D8CC4' },
+  { id: 'honey', label: 'Sonnengelb', hex: '#E59B1B' },
+  { id: 'berry', label: 'Beere', hex: '#E05263' },
+  { id: 'olive', label: 'Blattgrün', hex: '#5E9B47' },
+  { id: 'terracotta', label: 'Aprikose', hex: '#E07A5F' },
+  { id: 'slate', label: 'Fjord', hex: '#526D7A' },
+  { id: 'coral', label: 'Koralle', hex: '#EC6A5E' },
 ] as const;
 
 export const AVATAR_EMOJIS = [
@@ -52,35 +52,35 @@ export const TASK_RECURRENCE_LABELS = {
 } as const;
 
 export const NOTE_COLORS = [
-  { id: 'warm', label: 'Sand', lightBg: '#FFFDF8', darkBg: '#23201B' },
-  { id: 'peach', label: 'Aprikose', lightBg: '#FDF1EA', darkBg: '#2C211C' },
-  { id: 'sage', label: 'Salbei', lightBg: '#EEF6F1', darkBg: '#1D2722' },
-  { id: 'honey', label: 'Honig', lightBg: '#FBF5E4', darkBg: '#2A251A' },
-  { id: 'sky', label: 'Himmel', lightBg: '#EDF4F8', darkBg: '#1C252B' },
+  { id: 'warm', label: 'Reinweiß', lightBg: '#FFFFFF', darkBg: '#192420' },
+  { id: 'sage', label: 'Eukalyptus', lightBg: '#EAF6F0', darkBg: '#172922' },
+  { id: 'sky', label: 'Himmel', lightBg: '#EBF5FC', darkBg: '#17242D' },
+  { id: 'honey', label: 'Sonne', lightBg: '#FEF8E7', darkBg: '#272419' },
+  { id: 'peach', label: 'Pfirsich', lightBg: '#FFF3EC', darkBg: '#28201C' },
 ] as const;
 
 export const EXPENSE_CATEGORIES = [
-  { id: 'groceries', label: 'Lebensmittel', color: '#2F7D5B', emoji: '🛒' },
-  { id: 'housing', label: 'Wohnen & Nebenkosten', color: '#D96B43', emoji: '🏠' },
-  { id: 'mobility', label: 'Mobilität & Auto', color: '#2E6F8E', emoji: '🚗' },
-  { id: 'kids', label: 'Kinder & Schule', color: '#C88A1E', emoji: '🎒' },
-  { id: 'leisure', label: 'Freizeit & Ausflüge', color: '#B94A5A', emoji: '🎡' },
-  { id: 'health', label: 'Gesundheit & Apotheke', color: '#687A3C', emoji: '🩺' },
-  { id: 'subscriptions', label: 'Abos & Medien', color: '#52606D', emoji: '📺' },
-  { id: 'other_expense', label: 'Sonstiges', color: '#8C7A6B', emoji: '🧾' },
+  { id: 'groceries', label: 'Lebensmittel', color: '#2D8A68', emoji: '🛒' },
+  { id: 'housing', label: 'Wohnen & Nebenkosten', color: '#5E9B47', emoji: '🏠' },
+  { id: 'mobility', label: 'Mobilität & Auto', color: '#1D8CC4', emoji: '🚗' },
+  { id: 'kids', label: 'Kinder & Schule', color: '#E05263', emoji: '🎒' },
+  { id: 'leisure', label: 'Freizeit & Ausflüge', color: '#E59B1B', emoji: '🎡' },
+  { id: 'health', label: 'Gesundheit & Apotheke', color: '#16A394', emoji: '🩺' },
+  { id: 'subscriptions', label: 'Abos & Medien', color: '#5B6EE1', emoji: '📺' },
+  { id: 'other_expense', label: 'Sonstiges', color: '#647972', emoji: '🧾' },
 ] as const;
 
 export const INCOME_CATEGORIES = [
-  { id: 'salary', label: 'Gehalt', color: '#2F7D5B', emoji: '💼' },
-  { id: 'child_benefit', label: 'Kindergeld', color: '#2E6F8E', emoji: '👨‍👩‍👧‍👦' },
-  { id: 'refund', label: 'Erstattung / Bonus', color: '#C88A1E', emoji: '✨' },
-  { id: 'other_income', label: 'Sonstige Einnahmen', color: '#687A3C', emoji: '💶' },
+  { id: 'salary', label: 'Gehalt', color: '#2D8A68', emoji: '💼' },
+  { id: 'child_benefit', label: 'Kindergeld', color: '#1D8CC4', emoji: '👨‍👩‍👧‍👦' },
+  { id: 'refund', label: 'Erstattung / Bonus', color: '#E59B1B', emoji: '✨' },
+  { id: 'other_income', label: 'Sonstige Einnahmen', color: '#5E9B47', emoji: '💶' },
 ] as const;
 
 export const GOAL_EMOJIS = ['🚲', '🎮', '🧱', '📚', '🎧', '⚽', '🎨', '🧸', '🎢', '🎸'] as const;
 
 export function getMemberHex(colorId: string): string {
-  return MEMBER_COLORS.find((c) => c.id === colorId)?.hex ?? colorId ?? '#D96B43';
+  return MEMBER_COLORS.find((c) => c.id === colorId)?.hex ?? colorId ?? '#2D8A68';
 }
 
 export function getCategoryMeta(categoryId: string) {
@@ -89,7 +89,7 @@ export function getCategoryMeta(categoryId: string) {
     all.find((c) => c.id === categoryId) ?? {
       id: categoryId,
       label: categoryId,
-      color: '#8C7A6B',
+      color: '#647972',
       emoji: '🧾',
     }
   );

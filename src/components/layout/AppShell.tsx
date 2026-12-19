@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   CheckSquare,
   Coins,
@@ -39,7 +39,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppShell() {
   const { signOut, setActiveFamilyId } = useAuth();
-  const { family, families, currentMember, isParent, isOnline } = useFamily();
+  const { family, families, activeMembers, currentMember, isParent, isOnline } = useFamily();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
 
@@ -52,9 +52,9 @@ export function AppShell() {
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex items-center gap-3 px-5 pt-6 pb-4">
-          <img src="/icon.svg" alt="" className="h-9 w-9 rounded-xl shadow-sm" />
+          <img src="/icon.svg" alt="" className="h-9 w-9 rounded-xl shadow-xs" />
           <div className="min-w-0">
-            <span className="font-display block truncate text-lg font-bold tracking-tight text-ink">
+            <span className="font-display block truncate text-lg font-bold tracking-tight text-accent">
               Family Planner
             </span>
             <span className="block truncate text-xs text-muted">
@@ -62,6 +62,34 @@ export function AppShell() {
             </span>
           </div>
         </div>
+
+        {/* Scandi Family Members Strip */}
+        {activeMembers.length > 0 && (
+          <Link
+            to="/familie"
+            className="mx-4 mb-3 flex flex-col items-center gap-2 rounded-2xl bg-subtle/65 px-3 py-3 transition-colors hover:bg-subtle"
+            title="Familie & Profil öffnen"
+          >
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {activeMembers.slice(0, 4).map((m) => (
+                <div key={m.id} className="flex flex-col items-center gap-1">
+                  <MemberAvatar member={m} size="sm" />
+                  <span className="max-w-[52px] truncate text-[11px] font-medium text-muted">
+                    {m.displayName.split(' ')[0]}
+                  </span>
+                </div>
+              ))}
+              {activeMembers.length > 4 && (
+                <div className="flex flex-col items-center gap-1">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-xs font-bold text-muted ring-1 ring-line">
+                    +{activeMembers.length - 4}
+                  </span>
+                  <span className="text-[11px] text-muted">mehr</span>
+                </div>
+              )}
+            </div>
+          </Link>
+        )}
 
         {families.length > 1 && family && (
           <div className="px-4 pb-3">

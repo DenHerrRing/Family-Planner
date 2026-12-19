@@ -81,7 +81,7 @@ export async function saveMonthlyBudget(
     id: entry.id.trim().slice(0, 50),
     label: entry.label.trim().slice(0, 60),
     emoji: (entry.emoji.trim() || '🧾').slice(0, 16),
-    color: (entry.color.trim() || '#2F7D5B').slice(0, 30),
+    color: (entry.color.trim() || '#2D8A68').slice(0, 30),
     limitCents: Math.max(0, Math.min(100000000, Math.round(entry.limitCents || 0))),
   }));
 

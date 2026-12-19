@@ -108,7 +108,7 @@ export function FinancesPage() {
   const [editingEntry, setEditingEntry] = useState<BudgetEntry | null>(null);
   const [entryLabel, setEntryLabel] = useState('');
   const [entryEmoji, setEntryEmoji] = useState<string>('🛒');
-  const [entryColor, setEntryColor] = useState<string>('#2F7D5B');
+  const [entryColor, setEntryColor] = useState<string>('#2D8A68');
   const [entryLimit, setEntryLimit] = useState('');
 
   // Recurring expense template modal
@@ -276,7 +276,7 @@ export function FinancesPage() {
         budget: Number((r.limit / 100).toFixed(2)),
         spentCents: r.spent,
         limitCents: r.limit,
-        color: r.limit > 0 && r.spent > r.limit ? '#C4453E' : r.color,
+        color: r.limit > 0 && r.spent > r.limit ? '#E05263' : r.color,
       }))
       .sort((a, b) => b.spentCents - a.spentCents || b.limitCents - a.limitCents);
 
@@ -379,7 +379,7 @@ export function FinancesPage() {
     setEditingEntry(null);
     setEntryLabel('');
     setEntryEmoji('🎁');
-    setEntryColor('#D96B43');
+    setEntryColor('#2D8A68');
     setEntryLimit('');
     setBudgetModalOpen(true);
   };
