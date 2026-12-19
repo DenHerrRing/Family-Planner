@@ -12,6 +12,10 @@ Digitale Familienorganisation als installierbare Webapp (PWA) auf **Firebase** �
 - **Taschengeld & Sparziele:** Virtuelle Spardose pro Kind, Buchungsverlauf, regelmäßiges Taschengeld (wöchentlich/monatlich) und individuelle Sparziele. Kinder sehen ausschließlich ihr eigenes Konto.
 - **PWA & Theme:** Mobile-First-Navigation + Desktop-Sidebar, umschaltbarer Hell-/Dunkelmodus, Offline-Persistenz.
 
+## Spezifikationen & Weiterarbeit mit KI
+
+Alle abgestimmten Spezifikationen, das Firestore-Datenmodell, Architektur-Hinweise und projekt-spezifische Skills liegen im Ordner [`ai/`](ai/README.md) (mit Einstiegspunkt in [`AGENTS.md`](AGENTS.md)).
+
 ---
 
 ## Lokale Entwicklung (mit Firebase Emulatoren)
