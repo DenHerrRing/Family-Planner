@@ -34,6 +34,7 @@ import {
 import { approveOrCompleteTaskByParent } from '../services/taskService';
 import { resolveBudgetEntries } from '../services/financeService';
 import { MemberAvatar } from '../components/ui/MemberAvatar';
+import { BotanicalSprig } from '../components/ui/BotanicalSprig';
 import type {
   AllowanceAccount,
   FamilyTask,
@@ -230,8 +231,10 @@ export function DashboardPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-medium capitalize text-muted">{todayFormatted}</p>
-          <h1 className="font-display mt-1 text-3xl font-bold tracking-tight text-ink">
-            Hallo {currentMember?.displayName ?? 'Familie'}
+          <h1 className="font-display mt-1 flex flex-wrap items-center gap-2 text-3xl font-bold tracking-tight text-ink">
+            <span>Hallo {currentMember?.displayName ?? 'Familie'}</span>
+            <span aria-hidden="true">👋</span>
+            <BotanicalSprig variant="inline" className="h-8 w-8" />
           </h1>
           <p className="mt-1 text-sm text-muted">
             Hier ist euer aktueller Überblick für <strong>{family?.name}</strong>.
@@ -250,90 +253,138 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Key Metrics Strip */}
+      {/* Key Metrics Strip (Style 5 circular icon badges + soft pills) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link to="/einkauf" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs font-semibold uppercase tracking-wide">
-              {lists[0]?.name ?? 'Einkaufsliste'}
+        <Link to="/einkauf" className="surface-card group p-5 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <ShoppingCart className="h-5 w-5" />
             </span>
-            <ShoppingCart className="h-4 w-4 text-accent" />
+            <div className="min-w-0">
+              <span className="block truncate text-xs font-medium text-muted">
+                {lists[0]?.name ?? 'Einkaufsliste'}
+              </span>
+              <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">{openShoppingCount}</p>
+            </div>
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{openShoppingCount}</p>
-          <p className="mt-0.5 text-xs text-muted">offene Artikel in der Hauptliste</p>
+          <span className="mt-3 inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
+            offene Artikel
+          </span>
         </Link>
 
-        <Link to="/aufgaben" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs font-semibold uppercase tracking-wide">Offene Aufgaben</span>
-            <CheckSquare className="h-4 w-4 text-sage" />
+        <Link to="/aufgaben" className="surface-card group p-5 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sage-soft text-sage">
+              <CheckSquare className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-xs font-medium text-muted">Offene Aufgaben</span>
+              <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">{openTasks.length}</p>
+            </div>
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{openTasks.length}</p>
-          <p className="mt-0.5 text-xs text-muted">
+          <span
+            className={`mt-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              pendingApprovals.length > 0
+                ? 'bg-honey-soft text-honey'
+                : 'bg-sage-soft text-sage'
+            }`}
+          >
             {pendingApprovals.length > 0
-              ? `${pendingApprovals.length} warten auf Freigabe`
+              ? `${pendingApprovals.length} zur Freigabe`
               : 'Alles im Plan'}
-          </p>
+          </span>
         </Link>
 
-        <Link to="/pinnwand" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
-          <div className="flex items-center justify-between text-muted">
-            <span className="text-xs font-semibold uppercase tracking-wide">Angepinnt</span>
-            <StickyNote className="h-4 w-4 text-honey" />
+        <Link to="/pinnwand" className="surface-card group p-5 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-honey-soft text-honey">
+              <StickyNote className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-xs font-medium text-muted">Angepinnt</span>
+              <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">{pinnedNotes.length}</p>
+            </div>
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{pinnedNotes.length}</p>
-          <p className="mt-0.5 text-xs text-muted">wichtige Familien-Karten</p>
+          <span className="mt-3 inline-flex rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
+            Familien-Karten
+          </span>
         </Link>
 
         {isParent ? (
-          <Link to="/finanzen" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-semibold uppercase tracking-wide">
-                Budget {formatMonthLabel(monthKey)}
+          <Link to="/finanzen" className="surface-card group p-5 transition-transform hover:-translate-y-0.5">
+            <div className="flex items-center gap-3.5">
+              <span
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                  financeTotals.totalBudget > 0 && financeTotals.remaining < 0
+                    ? 'bg-berry-soft text-berry'
+                    : financeTotals.pct >= 80
+                      ? 'bg-honey-soft text-honey'
+                      : 'bg-ocean-soft text-ocean'
+                }`}
+              >
+                <Coins className="h-5 w-5" />
               </span>
-              <Coins className="h-4 w-4 text-ocean" />
+              <div className="min-w-0">
+                <span className="block truncate text-xs font-medium text-muted">
+                  Budget {formatMonthLabel(monthKey)}
+                </span>
+                {financeTotals.totalBudget > 0 ? (
+                  <p
+                    className={`tabular-nums mt-0.5 text-2xl font-bold ${
+                      financeTotals.remaining < 0
+                        ? 'text-berry'
+                        : financeTotals.pct >= 80
+                          ? 'text-honey'
+                          : 'text-ink'
+                    }`}
+                  >
+                    {financeTotals.remaining < 0
+                      ? `−${formatEuro(Math.abs(financeTotals.remaining))}`
+                      : formatEuro(financeTotals.remaining)}
+                  </p>
+                ) : (
+                  <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">
+                    {formatEuro(financeTotals.expense)}
+                  </p>
+                )}
+              </div>
             </div>
             {financeTotals.totalBudget > 0 ? (
-              <>
-                <p
-                  className={`tabular-nums mt-2 text-2xl font-bold ${
-                    financeTotals.remaining < 0
-                      ? 'text-berry'
-                      : financeTotals.pct >= 80
-                        ? 'text-honey'
-                        : 'text-sage'
-                  }`}
-                >
-                  {financeTotals.remaining < 0
-                    ? `−${formatEuro(Math.abs(financeTotals.remaining))}`
-                    : formatEuro(financeTotals.remaining)}
-                </p>
-                <p className="tabular-nums mt-0.5 text-xs text-muted">
-                  {financeTotals.remaining < 0 ? 'Über Budget · ' : 'Frei · '}
-                  {formatEuro(financeTotals.expense)} / {formatEuro(financeTotals.totalBudget)} ({financeTotals.pct} %)
-                </p>
-              </>
+              <span
+                className={`tabular-nums mt-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  financeTotals.remaining < 0
+                    ? 'bg-berry-soft text-berry'
+                    : financeTotals.pct >= 80
+                      ? 'bg-honey-soft text-honey'
+                      : 'bg-sage-soft text-sage'
+                }`}
+              >
+                {financeTotals.remaining < 0
+                  ? `Über Budget (${financeTotals.pct} %)`
+                  : `Noch frei · ${financeTotals.pct} % genutzt`}
+              </span>
             ) : (
-              <>
-                <p className="tabular-nums mt-2 text-2xl font-bold text-ink">
-                  {formatEuro(financeTotals.expense)}
-                </p>
-                <p className="mt-0.5 text-xs text-muted">Ausgaben · Monatsbudget festlegen</p>
-              </>
+              <span className="mt-3 inline-flex rounded-full bg-ocean-soft px-2.5 py-0.5 text-xs font-semibold text-ocean">
+                Budget festlegen
+              </span>
             )}
           </Link>
         ) : (
-          <Link to="/taschengeld" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
-            <div className="flex items-center justify-between text-muted">
-              <span className="text-xs font-semibold uppercase tracking-wide">Mein Taschengeld</span>
-              <PiggyBank className="h-4 w-4 text-ocean" />
+          <Link to="/taschengeld" className="surface-card group p-5 transition-transform hover:-translate-y-0.5">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ocean-soft text-ocean">
+                <PiggyBank className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block truncate text-xs font-medium text-muted">Mein Taschengeld</span>
+                <p className="tabular-nums mt-0.5 text-2xl font-bold text-sage">
+                  {formatEuro(childAccount?.balanceCents ?? 0)}
+                </p>
+              </div>
             </div>
-            <p className="tabular-nums mt-2 text-2xl font-bold text-sage">
-              {formatEuro(childAccount?.balanceCents ?? 0)}
-            </p>
-            <p className="mt-0.5 text-xs text-muted">
-              ⭐ {childAccount?.starsBalance ?? 0} gesammelte Sterne
-            </p>
+            <span className="mt-3 inline-flex rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
+              ⭐ {childAccount?.starsBalance ?? 0} Sterne
+            </span>
           </Link>
         )}
       </div>
@@ -418,7 +469,7 @@ export function DashboardPage() {
       {/* Two-Column Detail Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Upcoming Tasks */}
-        <section className="surface-card p-5">
+        <section className="surface-card relative overflow-hidden p-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-ink">Nächste Aufgaben</h2>
             <Link to="/aufgaben" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
@@ -431,7 +482,7 @@ export function DashboardPage() {
               Aktuell sind alle Aufgaben erledigt. Super gemacht!
             </p>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="relative z-10 space-y-2.5">
               {openTasks.slice(0, 5).map((task) => {
                 const assignee = getMemberById(task.assigneeMemberId);
                 const due = formatRelativeDueDate(task.dueDate);
@@ -464,8 +515,12 @@ export function DashboardPage() {
         </section>
 
         {/* Pinned Notes */}
-        <section className="surface-card p-5">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="surface-card relative overflow-hidden p-5">
+          <BotanicalSprig
+            variant="watermark"
+            className="pointer-events-none absolute right-1 bottom-1 h-16 w-16 opacity-75"
+          />
+          <div className="relative z-10 mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-ink">Familien-Pinnwand</h2>
             <Link to="/pinnwand" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
               Zur Pinnwand <ArrowRight className="h-3.5 w-3.5" />

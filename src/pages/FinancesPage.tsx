@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowUpRight,
   CalendarClock,
   CheckCircle2,
   ChevronLeft,
@@ -65,6 +64,7 @@ import {
 } from '../services/financeService';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
+import { BotanicalSprig } from '../components/ui/BotanicalSprig';
 import type {
   BudgetEntry,
   FinanceBudget,
@@ -81,7 +81,7 @@ const BUDGET_EMOJIS = [
 
 export function FinancesPage() {
   const { user } = useAuth();
-  const { familyId, activeMembers, isParent, getMemberById } = useFamily();
+  const { family, familyId, activeMembers, isParent, getMemberById } = useFamily();
 
   const [monthKey, setMonthKey] = useState<string>(currentMonthKey());
   const [tab, setTab] = useState<FinanceTab>('overview');
@@ -220,10 +220,16 @@ export function FinancesPage() {
   const summary = useMemo(() => {
     let totalSpent = 0;
     const byCategory = new Map<string, number>();
+    const countByCategory = new Map<string, number>();
+    const latestByCategory = new Map<string, FinanceTransaction>();
 
     for (const tx of expenseTransactions) {
       totalSpent += tx.amountCents;
       byCategory.set(tx.category, (byCategory.get(tx.category) ?? 0) + tx.amountCents);
+      countByCategory.set(tx.category, (countByCategory.get(tx.category) ?? 0) + 1);
+      if (!latestByCategory.has(tx.category)) {
+        latestByCategory.set(tx.category, tx);
+      }
     }
 
     const totalBudget = displayEntries.reduce((acc, e) => acc + (e.limitCents || 0), 0);
@@ -245,6 +251,8 @@ export function FinancesPage() {
           limit,
           diff,
           pct,
+          txCount: countByCategory.get(entry.id) ?? 0,
+          latestExpense: latestByCategory.get(entry.id) ?? null,
         };
       })
       .filter((row) => row.limit > 0 || row.spent > 0);
@@ -263,6 +271,8 @@ export function FinancesPage() {
           limit: 0,
           diff: -spent,
           pct: 0,
+          txCount: countByCategory.get(catId) ?? 0,
+          latestExpense: latestByCategory.get(catId) ?? null,
         });
       }
     }
@@ -521,19 +531,21 @@ export function FinancesPage() {
 
   return (
     <div className="animate-in space-y-6">
-      {/* Header & Month Switcher */}
+      {/* Header & Month Switcher (Style 5 Scandi Botanical Greeting) */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            Haushaltsbuch
+          <h1 className="font-display flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            <span>Hallo {family?.name ?? 'Familie'}</span>
+            <span aria-hidden="true">👋</span>
+            <BotanicalSprig variant="inline" className="h-7 w-7 sm:h-8 sm:w-8" />
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Budgetgetrieben & nur für Eltern — Monatsbudgets festlegen und Ausgaben dagegen im Blick behalten.
+            Haushaltsbuch · <span className="capitalize">{formatMonthLabel(monthKey)}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="inline-flex items-center rounded-xl border border-line bg-surface p-1">
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          <div className="inline-flex items-center rounded-xl border border-line bg-surface p-1 shadow-xs">
             <button
               type="button"
               onClick={() => {
@@ -600,107 +612,114 @@ export function FinancesPage() {
         </div>
       )}
 
-      {/* Budget-First KPI Cards */}
+      {/* Budget-First KPI Cards (Style 5 circular icon badges + soft status pills) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => setTab('budgets')}
-          className="surface-card p-5 text-left transition-colors hover:bg-subtle/30"
+          className="surface-card p-5 text-left transition-transform hover:-translate-y-0.5"
         >
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Monatsbudget</span>
-            <Wallet className="h-4 w-4 text-ocean" />
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Wallet className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-muted">Monatsbudget</span>
+              <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">
+                {formatEuro(summary.totalBudget)}
+              </p>
+            </div>
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">
-            {formatEuro(summary.totalBudget)}
-          </p>
-          <p className="mt-1 text-xs text-muted">
+          <span className="mt-3 inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
             {summary.activeBudgetCount > 0
-              ? `${summary.activeBudgetCount} ${summary.activeBudgetCount === 1 ? 'Budget' : 'Budgets'} mit Limit`
-              : 'Unter Monatsbudgets festlegen'}
-          </p>
+              ? `Geplant · ${summary.activeBudgetCount} ${summary.activeBudgetCount === 1 ? 'Budget' : 'Budgets'}`
+              : 'Jetzt festlegen'}
+          </span>
         </button>
 
         <div className="surface-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>Ausgaben</span>
-            <ArrowUpRight className="h-4 w-4 text-accent" />
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-honey-soft text-honey">
+              <Coins className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-muted">Ausgaben</span>
+              <p className="tabular-nums mt-0.5 text-2xl font-bold text-ink">
+                {formatEuro(summary.totalSpent)}
+              </p>
+            </div>
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">
-            {formatEuro(summary.totalSpent)}
-          </p>
-          <p className="tabular-nums mt-1 text-xs text-muted">
+          <span className="tabular-nums mt-3 inline-flex rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
             {summary.totalBudget > 0
-              ? `${summary.overallPct} % vom Monatsbudget verbraucht`
-              : `${expenseTransactions.length} ${expenseTransactions.length === 1 ? 'Ausgabe' : 'Ausgaben'} erfasst`}
-          </p>
+              ? `Aktuell · ${summary.overallPct} % verbraucht`
+              : `${expenseTransactions.length} ${expenseTransactions.length === 1 ? 'Ausgabe' : 'Ausgaben'}`}
+          </span>
         </div>
 
         <div className="surface-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted">
-            <span>{isOverBudget ? 'Über Budget' : 'Noch verfügbar'}</span>
-            {isOverBudget ? (
-              <AlertTriangle className="h-4 w-4 text-berry" />
-            ) : (
-              <CheckCircle2 className={`h-4 w-4 ${isNearBudget ? 'text-honey' : 'text-sage'}`} />
-            )}
+          <div className="flex items-center gap-3.5">
+            <span
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                summary.totalBudget === 0
+                  ? 'bg-subtle text-muted'
+                  : isOverBudget
+                    ? 'bg-berry-soft text-berry'
+                    : isNearBudget
+                      ? 'bg-honey-soft text-honey'
+                      : 'bg-sage-soft text-sage'
+              }`}
+            >
+              {isOverBudget ? (
+                <AlertTriangle className="h-5 w-5" />
+              ) : (
+                <CheckCircle2 className="h-5 w-5" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-muted">
+                {isOverBudget ? 'Über Budget' : 'Noch frei'}
+              </span>
+              {summary.totalBudget > 0 ? (
+                <p
+                  className={`tabular-nums mt-0.5 text-2xl font-bold ${
+                    isOverBudget ? 'text-berry' : isNearBudget ? 'text-honey' : 'text-ink'
+                  }`}
+                >
+                  {isOverBudget
+                    ? `−${formatEuro(Math.abs(summary.remaining))}`
+                    : formatEuro(summary.remaining)}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-lg font-bold text-muted">Kein Limit</p>
+              )}
+            </div>
           </div>
           {summary.totalBudget > 0 ? (
-            <>
-              <p
-                className={`tabular-nums mt-2 text-2xl font-bold ${
-                  isOverBudget ? 'text-berry' : isNearBudget ? 'text-honey' : 'text-sage'
-                }`}
-              >
-                {isOverBudget ? `−${formatEuro(Math.abs(summary.remaining))}` : formatEuro(summary.remaining)}
-              </p>
-              <p className="mt-1 text-xs text-muted">
-                {isOverBudget
-                  ? 'Monatsbudget überschritten'
+            <span
+              className={`tabular-nums mt-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                isOverBudget
+                  ? 'bg-berry-soft text-berry'
                   : isNearBudget
-                    ? 'Achtung: über 80 % verbraucht'
-                    : 'Alles im Budget'}
-              </p>
-            </>
+                    ? 'bg-honey-soft text-honey'
+                    : 'bg-sage-soft text-sage'
+              }`}
+            >
+              {isOverBudget
+                ? 'Monatsbudget überschritten'
+                : isNearBudget
+                  ? 'Über 80 % verbraucht'
+                  : 'Alles im Budget'}
+            </span>
           ) : (
-            <>
-              <p className="mt-2 text-lg font-bold text-muted">Kein Limit</p>
-              <p className="mt-1 text-xs text-muted">
-                Lege unter „Monatsbudgets“ deine Limits fest
-              </p>
-            </>
+            <span className="mt-3 inline-flex rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-muted">
+              Unter Monatsbudgets festlegen
+            </span>
           )}
         </div>
       </div>
 
-      {/* Overall Monthly Budget Progress Bar */}
-      {summary.totalBudget > 0 && (
-        <div className="surface-card p-4 sm:p-5">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-ink">
-              Gesamtbudget-Auslastung ({formatMonthLabel(monthKey)})
-            </span>
-            <span
-              className={`tabular-nums font-bold ${
-                isOverBudget ? 'text-berry' : isNearBudget ? 'text-honey' : 'text-sage'
-              }`}
-            >
-              {formatEuro(summary.totalSpent)} / {formatEuro(summary.totalBudget)} ({summary.overallPct} %)
-            </span>
-          </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-subtle">
-            <div
-              className={`h-full rounded-full transition-all ${
-                isOverBudget ? 'bg-berry' : isNearBudget ? 'bg-honey' : 'bg-sage'
-              }`}
-              style={{ width: `${Math.min(100, summary.overallPct)}%` }}
-            />
-          </div>
-        </div>
-      )}
-
       {/* Sub-Tabs */}
-      <div className="grid w-full grid-cols-3 rounded-xl bg-subtle p-1 sm:inline-flex sm:w-auto">
+      <div className="grid w-full grid-cols-3 rounded-2xl border border-line bg-surface p-1 shadow-xs sm:inline-flex sm:w-auto">
         {(
           [
             { id: 'overview', label: 'Budget-Übersicht', shortLabel: 'Übersicht', icon: Coins },
@@ -714,8 +733,8 @@ export function FinancesPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
-                tab === t.id ? 'bg-surface text-ink shadow-xs' : 'text-muted'
+              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                tab === t.id ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -729,15 +748,15 @@ export function FinancesPage() {
       {/* TAB 1: Budget Overview & Expenses */}
       {tab === 'overview' && (
         <div className="space-y-6">
-          {/* Per-Budget Status Cards */}
-          <section className="surface-card overflow-hidden p-4 sm:p-5">
-            <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          {/* Per-Budget Standalone Scandi Cards (matching Style 5 mockup) */}
+          <section className="space-y-4">
+            <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-ink">
+                <h2 className="font-display text-lg font-bold text-ink">
                   Status je Budget ({formatMonthLabel(monthKey)})
                 </h2>
                 <p className="text-xs text-muted">
-                  Auf einen Blick sehen, welche Budgets im Rahmen liegen oder überschritten sind.
+                  Alle Monatsbudgets direkt im Überblick — mit Klick auf + sofort eine Ausgabe erfassen.
                 </p>
               </div>
               <button
@@ -751,7 +770,7 @@ export function FinancesPage() {
             </div>
 
             {summary.budgetRows.length === 0 ? (
-              <div className="surface-subtle flex flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+              <div className="surface-card flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
                 <p className="text-sm font-semibold text-ink">
                   Noch keine Budgets mit Limit oder Ausgaben für {formatMonthLabel(monthKey)}
                 </p>
@@ -778,23 +797,32 @@ export function FinancesPage() {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {summary.budgetRows.map((row) => {
                   const over = row.limit > 0 && row.spent > row.limit;
-                  const near = row.limit > 0 && !over && row.pct >= 80;
-                  const barColor = over ? 'bg-berry' : near ? 'bg-honey' : 'bg-sage';
+                  const accentHex = over ? '#E05263' : row.color;
 
                   return (
-                    <div key={row.id} className="surface-subtle min-w-0 overflow-hidden p-3.5 sm:p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div
+                      key={row.id}
+                      className="surface-card min-w-0 overflow-hidden p-4 transition-transform hover:-translate-y-0.5 sm:p-5"
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
                           <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
-                            style={{ backgroundColor: `${row.color}20` }}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl shadow-xs"
+                            style={{ backgroundColor: row.color }}
                           >
                             {row.emoji}
                           </span>
-                          <p className="min-w-0 truncate text-sm font-bold text-ink">{row.label}</p>
+                          <div className="min-w-0">
+                            <p className="truncate text-base font-bold text-ink">{row.label}</p>
+                            <p className="truncate text-xs text-muted">
+                              {row.txCount > 0
+                                ? `${row.txCount} ${row.txCount === 1 ? 'Ausgabe' : 'Ausgaben'} im Monat`
+                                : 'Monatsbudget aktiv'}
+                            </p>
+                          </div>
                         </div>
 
                         <button
@@ -808,18 +836,20 @@ export function FinancesPage() {
                         </button>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                        <p className="tabular-nums text-xs text-muted">
-                          {formatEuro(row.spent)}
-                          {row.limit > 0 ? ` von ${formatEuro(row.limit)}` : ' · ohne Limit'}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                        <p className="tabular-nums text-sm">
+                          <span className="font-bold text-ink">{formatEuro(row.spent)}</span>
+                          <span className="text-muted">
+                            {row.limit > 0 ? ` von ${formatEuro(row.limit)}` : ' · ohne Limit'}
+                          </span>
                         </p>
 
                         {row.limit > 0 && (
                           <span
-                            className={`tabular-nums whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                            className={`tabular-nums whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               over
                                 ? 'bg-berry-soft text-berry'
-                                : near
+                                : row.pct >= 80
                                   ? 'bg-honey-soft text-honey'
                                   : 'bg-sage-soft text-sage'
                             }`}
@@ -832,15 +862,22 @@ export function FinancesPage() {
                       </div>
 
                       {row.limit > 0 && (
-                        <div className="mt-2.5">
-                          <div className="h-2 overflow-hidden rounded-full bg-surface">
-                            <div
-                              className={`h-full rounded-full transition-all ${barColor}`}
-                              style={{ width: `${Math.min(100, row.pct)}%` }}
-                            />
-                          </div>
+                        <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-subtle">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${Math.min(100, row.pct)}%`,
+                              backgroundColor: accentHex,
+                            }}
+                          />
                         </div>
                       )}
+
+                      <p className="mt-3 truncate text-xs text-muted">
+                        {row.latestExpense
+                          ? `Zuletzt: ${row.latestExpense.note || row.label} (${formatEuro(row.latestExpense.amountCents)})`
+                          : `Noch keine Ausgabe im ${formatMonthLabel(monthKey)}`}
+                      </p>
                     </div>
                   );
                 })}
@@ -851,7 +888,7 @@ export function FinancesPage() {
           {/* Chart: Ausgaben vs. Budget */}
           {summary.chartData.some((d) => d.spentCents > 0) && (
             <section className="surface-card overflow-hidden p-4 sm:p-5">
-              <h2 className="mb-4 text-base font-bold text-ink">
+              <h2 className="font-display mb-4 text-base font-bold text-ink">
                 Ausgaben nach Budget ({formatMonthLabel(monthKey)})
               </h2>
               <div className="h-60 w-full">
@@ -912,7 +949,7 @@ export function FinancesPage() {
             </section>
           )}
 
-          {/* Expense List */}
+          {/* Expense List (with delicate Style 5 botanical watermark in corner) */}
           {expenseTransactions.length === 0 ? (
             <EmptyState
               icon={<Coins className="h-6 w-6" />}
@@ -926,10 +963,14 @@ export function FinancesPage() {
               }
             />
           ) : (
-            <section className="surface-card overflow-hidden">
-              <div className="flex flex-col justify-between gap-2 border-b border-line bg-subtle/45 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
-                <h2 className="text-sm font-bold text-ink">
-                  Ausgaben ({filteredExpenses.length})
+            <section className="surface-card relative overflow-hidden">
+              <BotanicalSprig
+                variant="watermark"
+                className="pointer-events-none absolute right-1 bottom-1 z-0 h-16 w-16 opacity-75"
+              />
+              <div className="relative z-10 flex flex-col justify-between gap-2 border-b border-line bg-subtle/45 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
+                <h2 className="font-display text-sm font-bold text-ink">
+                  Letzte Aktivitäten ({filteredExpenses.length})
                 </h2>
                 <div className="flex items-center justify-end gap-2">
                   <label htmlFor="expense-filter" className="text-xs text-muted">
@@ -950,7 +991,7 @@ export function FinancesPage() {
                   </select>
                 </div>
               </div>
-              <ul className="divide-y divide-line">
+              <ul className="relative z-10 divide-y divide-line">
                 {filteredExpenses.map((tx) => {
                   const meta = resolveCategoryDisplay(tx.category);
                   const payer = getMemberById(tx.paidByMemberId);

@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { isUsingEmulators } from '../lib/firebase';
+import { BotanicalSprig } from '../components/ui/BotanicalSprig';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
@@ -114,7 +115,8 @@ export function AuthPage() {
           {/* Editorial Intro */}
           <div className="space-y-6 lg:col-span-6">
             <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
-              Alles für euren Familienalltag an einem ruhigen Ort.
+              Alles für euren Familienalltag an einem ruhigen Ort.{' '}
+              <BotanicalSprig variant="inline" className="h-8 w-8 align-middle" />
             </h1>
             <p className="max-w-lg text-base leading-relaxed text-muted">
               Gemeinsam einkaufen, Aufgaben fair verteilen, wichtige Infos anpinnen und
@@ -155,7 +157,11 @@ export function AuthPage() {
 
           {/* Auth Card */}
           <div className="lg:col-span-6">
-            <div className="surface-card mx-auto max-w-md p-6 sm:p-7">
+            <div className="surface-card relative mx-auto max-w-md overflow-hidden p-6 sm:p-7">
+              <BotanicalSprig
+                variant="watermark"
+                className="pointer-events-none absolute right-1 bottom-1 h-16 w-16 opacity-60"
+              />
               {inviteCode && (
                 <div className="mb-4 rounded-xl bg-sage-soft px-3.5 py-2.5 text-sm text-sage">
                   Einladung erkannt (<strong className="font-mono">{inviteCode.toUpperCase()}</strong>).
