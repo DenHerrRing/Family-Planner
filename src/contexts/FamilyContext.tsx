@@ -43,6 +43,7 @@ const FamilyContext = createContext<FamilyContextValue | null>(null);
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const { user, profile, setActiveFamilyId } = useAuth();
   const [family, setFamily] = useState<Family | null>(null);
+  const [loadedFamilyId, setLoadedFamilyId] = useState<string | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [families, setFamilies] = useState<FamilySummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,6 +106,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !activeFamilyId) {
       setFamily(null);
+      setLoadedFamilyId(null);
       setMembers([]);
       setLoading(false);
       return;
@@ -114,7 +116,10 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
     let familyLoaded = false;
     let membersLoaded = false;
     const maybeDone = () => {
-      if (familyLoaded && membersLoaded) setLoading(false);
+      if (familyLoaded && membersLoaded) {
+        setLoadedFamilyId(activeFamilyId);
+        setLoading(false);
+      }
     };
 
     const unsubFamily = onSnapshot(
@@ -166,6 +171,9 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
     };
   }, [user, activeFamilyId]);
 
+  const effectiveLoading =
+    loading || Boolean(user && activeFamilyId && loadedFamilyId !== activeFamilyId);
+
   const currentMember = useMemo(() => {
     if (!user) return null;
     return members.find((m) => m.id === user.uid || m.uid === user.uid) ?? null;
@@ -206,7 +214,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
         currentMember,
         isParent,
         isChild,
-        loading,
+        loading: effectiveLoading,
         isOnline,
         getMemberById,
       }}

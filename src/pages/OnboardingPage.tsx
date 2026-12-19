@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Home, KeyRound, LogOut, Sparkles } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle2, Home, KeyRound, LogOut, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useFamily } from '../contexts/FamilyContext';
 import { AVATAR_EMOJIS, MEMBER_COLORS } from '../lib/constants';
 import { isUsingEmulators } from '../lib/firebase';
 import { createFamily, joinFamilyByInvite, lookupInvite } from '../services/familyService';
@@ -9,6 +10,7 @@ import type { FamilyInvite } from '../types/models';
 
 export function OnboardingPage() {
   const { user, profile, signOut } = useAuth();
+  const { family } = useFamily();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -114,10 +116,18 @@ export function OnboardingPage() {
             <img src="/icon.svg" alt="" className="h-9 w-9 rounded-xl shadow-sm" />
             <span className="font-display text-xl font-bold tracking-tight">Family Planner</span>
           </div>
-          <button type="button" onClick={() => signOut()} className="btn-ghost text-xs">
-            <LogOut className="h-4 w-4" />
-            Abmelden
-          </button>
+          <div className="flex items-center gap-2">
+            {family && (
+              <Link to="/" className="btn-secondary py-1.5 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Zurück zu {family.name}
+              </Link>
+            )}
+            <button type="button" onClick={() => signOut()} className="btn-ghost text-xs">
+              <LogOut className="h-4 w-4" />
+              Abmelden
+            </button>
+          </div>
         </div>
 
         <div className="surface-card p-6 sm:p-8">

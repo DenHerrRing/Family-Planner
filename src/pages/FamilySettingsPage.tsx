@@ -177,7 +177,7 @@ export function FamilySettingsPage() {
           </p>
         </div>
 
-        <Link to="/neu" className="btn-secondary self-start text-sm sm:self-auto">
+        <Link to="/neu?mode=add" className="btn-secondary self-start text-sm sm:self-auto">
           <Plus className="h-4 w-4" />
           Weitere Familie gründen / beitreten
         </Link>

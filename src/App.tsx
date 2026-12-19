@@ -53,9 +53,16 @@ function AppRoutes() {
     );
   }
 
+  const searchParams = new URLSearchParams(location.search);
+  const allowAdditionalFamily =
+    searchParams.get('mode') === 'add' || Boolean(searchParams.get('invite'));
+
   return (
     <Routes>
-      <Route path="/neu" element={<OnboardingPage />} />
+      <Route
+        path="/neu"
+        element={allowAdditionalFamily ? <OnboardingPage /> : <Navigate to="/" replace />}
+      />
       <Route element={<AppShell />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/einkauf" element={<ShoppingPage />} />

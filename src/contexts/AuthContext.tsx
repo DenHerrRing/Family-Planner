@@ -40,32 +40,48 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function ensureUserProfile(user: User, explicitDisplayName?: string): Promise<void> {
-  const userRef = doc(db, 'users', user.uid);
-  const snap = await getDoc(userRef);
-  const displayName =
-    explicitDisplayName?.trim() ||
-    user.displayName?.trim() ||
-    user.email?.split('@')[0] ||
-    'Familienmitglied';
+const inFlightProfileSync = new Map<string, Promise<void>>();
 
-  if (!snap.exists()) {
-    await setDoc(userRef, {
-      uid: user.uid,
-      email: user.email || '',
-      displayName,
-      photoURL: user.photoURL || null,
-      activeFamilyId: null,
-      familyIds: [],
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  } else if (explicitDisplayName && snap.data().displayName !== displayName) {
-    await updateDoc(userRef, {
-      displayName,
-      updatedAt: serverTimestamp(),
-    });
+async function ensureUserProfile(user: User, explicitDisplayName?: string): Promise<void> {
+  const existing = inFlightProfileSync.get(user.uid);
+  if (existing && !explicitDisplayName) {
+    return existing;
   }
+
+  const run = (async () => {
+    const userRef = doc(db, 'users', user.uid);
+    const snap = await getDoc(userRef);
+    const displayName =
+      explicitDisplayName?.trim() ||
+      user.displayName?.trim() ||
+      user.email?.split('@')[0] ||
+      'Familienmitglied';
+
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        uid: user.uid,
+        email: user.email || '',
+        displayName,
+        photoURL: user.photoURL || null,
+        activeFamilyId: null,
+        familyIds: [],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (explicitDisplayName && snap.data().displayName !== displayName) {
+      await updateDoc(userRef, {
+        displayName,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  })().finally(() => {
+    if (inFlightProfileSync.get(user.uid) === run) {
+      inFlightProfileSync.delete(user.uid);
+    }
+  });
+
+  inFlightProfileSync.set(user.uid, run);
+  return run;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
