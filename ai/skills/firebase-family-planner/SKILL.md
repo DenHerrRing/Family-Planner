@@ -11,7 +11,8 @@ description: Projekt-Skill für die Weiterentwicklung der Family-Planner Firebas
    - `ai/specs/01-product-spec.md`
    - `ai/specs/02-firestore-data-model.md`
    - `ai/specs/03-architecture-and-ui.md`
-2. Prüfe die **Spark-Plan-Grenze**:
+2. Prüfe die **Spark-Plan- & Regions-Grenzen**:
+   - **Region:** Alle regionalen Firebase-/GCP-Ressourcen (Cloud Firestore usw.) laufen verbindlich in **`europe-west3` (Frankfurt)**.
    - Nutze ausschließlich **Firebase Auth**, **Cloud Firestore** und **klassisches Firebase Hosting**.
    - Führe keine Cloud Functions, keinen Cloud Storage und kein App Hosting ohne ausdrückliche Freigabe des Nutzers ein.
 

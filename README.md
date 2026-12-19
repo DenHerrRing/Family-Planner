@@ -55,7 +55,7 @@ cp .env.example .env.local
 1. Lege in der [Firebase Console](https://console.firebase.google.com/) ein Projekt im **Spark-Plan** an.
 2. Aktiviere dort:
    - **Authentication** → Anmeldemethoden: **E-Mail/Passwort** und **Google** aktivieren.
-   - **Cloud Firestore** → Datenbank erstellen (Region z. B. `eur3`).
+   - **Cloud Firestore** → Datenbank erstellen (Region: **`europe-west3` / Frankfurt**).
    - **Hosting** → Einrichten.
 3. Registriere eine Web-App im Firebase-Projekt und kopiere die Konfigurationswerte in `.env.local` (mit `VITE_USE_EMULATORS=false`).
 4. Trage deine Projekt-ID in `.firebaserc` ein:

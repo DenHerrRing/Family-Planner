@@ -5,7 +5,7 @@ Dieses Dokument hält alle im Design-Interview (`/grill-me`) getroffenen Produkt
 ## 1. Produktziel & Rahmenbedingungen
 
 - **Produkt:** **Family Planner** — digitale Familienorganisation als moderne, installierbare Webapp (PWA).
-- **Plattform & Kostenmodell:** Läuft auf **Firebase** und ist vollständig im kostenlosen **Spark-Plan** betreibbar (Firebase Auth, Cloud Firestore, klassisches Firebase Hosting).
+- **Plattform & Kostenmodell:** Läuft auf **Firebase** (Region fest: **`europe-west3` / Frankfurt**) und ist vollständig im kostenlosen **Spark-Plan** betreibbar (Firebase Auth, Cloud Firestore, klassisches Firebase Hosting).
   - Kein Cloud Storage (Pinnwand bleibt bewusst text-/strukturdatenbasiert).
   - Keine Cloud Functions (Wiederholungen, Fixkosten und regelmäßiges Taschengeld werden über clientseitige, idempotente Transaktionen/Batches und Sicherheitsregeln gelöst).
 - **Mandantenmodell:** **Multi-Family** mit Einladungs-Code und Einladungslink (`/login?invite=CODE`). Ein Nutzer kann Mitglied in mehreren Familien sein und zwischen ihnen wechseln.

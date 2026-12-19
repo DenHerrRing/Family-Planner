@@ -14,10 +14,11 @@ Dieses Repository enthält **Family Planner**, eine digitale Familien-Webapp (PW
 ## Verbindliche Projektregeln
 
 1. **Firebase Spark-Plan (kostenlos) beibehalten:** Keine Cloud Functions, kein Cloud Storage und kein Firebase App Hosting einführen, sofern der Nutzer nicht ausdrücklich ein Upgrade auf den Blaze-Plan wünscht.
-2. **Strenge Firestore-Validierung beachten:** Alle Regeln in `firestore.rules` nutzen `hasExactFields(...)`. Bei jeder Schema-Änderung müssen TypeScript-Typen (`src/types/models.ts`), Services (`src/services/*`), `firestore.rules` und `tests/firestore.rules.test.ts` gemeinsam aktualisiert werden.
-3. **Rollen- & Mandantentrennung wahren:** Kinder (`role == 'child'`) dürfen niemals `parentNotes`, `financeTransactions`, `financeBudgets`, `financeRecurring` oder fremde `allowanceAccounts` lesen oder Bonus-Aufgaben selbst auf `done` setzen.
-4. **Sprache & Währung:** UI-Texte auf Deutsch (`de-DE`), Beträge intern immer als Ganzzahl in Euro-Cent (`amountCents`, `balanceCents`, `rewardCents`).
-5. **Verifikation vor Abschluss:**
+2. **Region fest auf `europe-west3` (Frankfurt):** Alle regionalen Firebase-/Google-Cloud-Ressourcen (insbesondere Cloud Firestore und ggf. künftige Dienste) sollen immer in **`europe-west3` (Frankfurt)** betrieben werden.
+3. **Strenge Firestore-Validierung beachten:** Alle Regeln in `firestore.rules` nutzen `hasExactFields(...)`. Bei jeder Schema-Änderung müssen TypeScript-Typen (`src/types/models.ts`), Services (`src/services/*`), `firestore.rules` und `tests/firestore.rules.test.ts` gemeinsam aktualisiert werden.
+4. **Rollen- & Mandantentrennung wahren:** Kinder (`role == 'child'`) dürfen niemals `parentNotes`, `financeTransactions`, `financeBudgets`, `financeRecurring` oder fremde `allowanceAccounts` lesen oder Bonus-Aufgaben selbst auf `done` setzen.
+5. **Sprache & Währung:** UI-Texte auf Deutsch (`de-DE`), Beträge intern immer als Ganzzahl in Euro-Cent (`amountCents`, `balanceCents`, `rewardCents`).
+6. **Verifikation vor Abschluss:**
    - `npm run build` (`tsc -b && vite build`)
    - `npm run lint`
    - `npm test`
