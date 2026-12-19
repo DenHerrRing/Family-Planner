@@ -26,6 +26,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     window.localStorage.setItem(STORAGE_KEY, theme);
+
+    // Keep Android/iOS browser system bars (top status bar & bottom gesture bar)
+    // seamlessly matched to the app header & bottom navigation surface color.
+    const barColor = theme === 'dark' ? '#161F1C' : '#FFFFFF';
+    const existing = document.querySelectorAll('meta[name="theme-color"]');
+    if (existing.length > 0) {
+      existing.forEach((tag) => {
+        tag.setAttribute('content', barColor);
+        tag.removeAttribute('media');
+      });
+    } else {
+      const meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = barColor;
+      document.head.appendChild(meta);
+    }
   }, [theme]);
 
   const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));

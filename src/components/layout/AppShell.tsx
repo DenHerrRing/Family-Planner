@@ -250,7 +250,7 @@ export function AppShell() {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 flex w-full items-center justify-around border-t border-line bg-surface/95 px-1 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex w-full items-center justify-around border-t border-line bg-surface px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] lg:hidden"
         aria-label="Mobile Navigation"
       >
         {mobileBottomNav.map((item) => {
