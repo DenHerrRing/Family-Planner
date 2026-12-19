@@ -601,7 +601,7 @@ export function FinancesPage() {
       )}
 
       {/* Budget-First KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => setTab('budgets')}
@@ -730,9 +730,9 @@ export function FinancesPage() {
       {tab === 'overview' && (
         <div className="space-y-6">
           {/* Per-Budget Status Cards */}
-          <section className="surface-card p-5">
+          <section className="surface-card overflow-hidden p-4 sm:p-5">
             <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-ink">
                   Status je Budget ({formatMonthLabel(monthKey)})
                 </h2>
@@ -743,7 +743,7 @@ export function FinancesPage() {
               <button
                 type="button"
                 onClick={() => setTab('budgets')}
-                className="btn-secondary self-end py-1.5 text-xs sm:self-auto"
+                className="btn-secondary shrink-0 self-end py-1.5 text-xs sm:self-auto"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Budgets anpassen
@@ -778,61 +778,61 @@ export function FinancesPage() {
                 </div>
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {summary.budgetRows.map((row) => {
                   const over = row.limit > 0 && row.spent > row.limit;
                   const near = row.limit > 0 && !over && row.pct >= 80;
                   const barColor = over ? 'bg-berry' : near ? 'bg-honey' : 'bg-sage';
 
                   return (
-                    <div key={row.id} className="surface-subtle p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2.5">
+                    <div key={row.id} className="surface-subtle min-w-0 overflow-hidden p-3.5 sm:p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <span
                             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
                             style={{ backgroundColor: `${row.color}20` }}
                           >
                             {row.emoji}
                           </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-bold text-ink">{row.label}</p>
-                            <p className="tabular-nums text-xs text-muted">
-                              {formatEuro(row.spent)}
-                              {row.limit > 0 ? ` von ${formatEuro(row.limit)}` : ' · ohne Limit'}
-                            </p>
-                          </div>
+                          <p className="min-w-0 truncate text-sm font-bold text-ink">{row.label}</p>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {row.limit > 0 && (
-                            <span
-                              className={`tabular-nums whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                                over
-                                  ? 'bg-berry-soft text-berry'
-                                  : near
-                                    ? 'bg-honey-soft text-honey'
-                                    : 'bg-sage-soft text-sage'
-                              }`}
-                            >
-                              {over
-                                ? `+${formatEuro(Math.abs(row.diff))} drüber`
-                                : `${formatEuro(row.diff)} frei`}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => openExpenseModal(row.id)}
-                            className="btn-ghost p-1 text-muted hover:text-accent"
-                            aria-label={`Ausgabe für ${row.label} hinzufügen`}
-                            title={`Ausgabe zu ${row.label} hinzufügen`}
+                        <button
+                          type="button"
+                          onClick={() => openExpenseModal(row.id)}
+                          className="btn-ghost shrink-0 p-1.5 text-muted hover:text-accent"
+                          aria-label={`Ausgabe für ${row.label} hinzufügen`}
+                          title={`Ausgabe zu ${row.label} hinzufügen`}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <p className="tabular-nums text-xs text-muted">
+                          {formatEuro(row.spent)}
+                          {row.limit > 0 ? ` von ${formatEuro(row.limit)}` : ' · ohne Limit'}
+                        </p>
+
+                        {row.limit > 0 && (
+                          <span
+                            className={`tabular-nums whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              over
+                                ? 'bg-berry-soft text-berry'
+                                : near
+                                  ? 'bg-honey-soft text-honey'
+                                  : 'bg-sage-soft text-sage'
+                            }`}
                           >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
+                            {over
+                              ? `+${formatEuro(Math.abs(row.diff))} drüber`
+                              : `${formatEuro(row.diff)} frei`}
+                          </span>
+                        )}
                       </div>
 
                       {row.limit > 0 && (
-                        <div className="mt-3">
+                        <div className="mt-2.5">
                           <div className="h-2 overflow-hidden rounded-full bg-surface">
                             <div
                               className={`h-full rounded-full transition-all ${barColor}`}
@@ -850,7 +850,7 @@ export function FinancesPage() {
 
           {/* Chart: Ausgaben vs. Budget */}
           {summary.chartData.some((d) => d.spentCents > 0) && (
-            <section className="surface-card p-5">
+            <section className="surface-card overflow-hidden p-4 sm:p-5">
               <h2 className="mb-4 text-base font-bold text-ink">
                 Ausgaben nach Budget ({formatMonthLabel(monthKey)})
               </h2>
@@ -859,7 +859,7 @@ export function FinancesPage() {
                   <BarChart
                     data={summary.chartData.filter((d) => d.spentCents > 0)}
                     layout="vertical"
-                    margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
+                    margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
                   >
                     <XAxis
                       type="number"
@@ -871,7 +871,7 @@ export function FinancesPage() {
                     <YAxis
                       type="category"
                       dataKey="name"
-                      width={135}
+                      width={118}
                       tick={{ fontSize: 12, fill: 'var(--text-primary)' }}
                       axisLine={false}
                       tickLine={false}
@@ -916,17 +916,17 @@ export function FinancesPage() {
             />
           ) : (
             <section className="surface-card overflow-hidden">
-              <div className="flex flex-col justify-between gap-2 border-b border-line bg-subtle/45 px-5 py-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col justify-between gap-2 border-b border-line bg-subtle/45 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
                 <h2 className="text-sm font-bold text-ink">
                   Ausgaben ({filteredExpenses.length})
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-end gap-2">
                   <label htmlFor="expense-filter" className="text-xs text-muted">
                     Budget:
                   </label>
                   <select
                     id="expense-filter"
-                    className="input-field w-auto py-1 text-xs"
+                    className="input-field w-auto max-w-full py-1 text-xs"
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
                   >
@@ -946,7 +946,7 @@ export function FinancesPage() {
                   return (
                     <li
                       key={tx.id}
-                      className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-subtle/30"
+                      className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-subtle/30 sm:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
@@ -959,7 +959,7 @@ export function FinancesPage() {
                           <p className="truncate text-sm font-semibold text-ink">
                             {tx.note || meta.label}
                           </p>
-                          <p className="text-xs text-muted">
+                          <p className="truncate text-xs text-muted">
                             {meta.label} · {formatGermanDate(tx.date)}
                             {payer ? ` · ${payer.displayName}` : ''}
                           </p>
@@ -989,9 +989,9 @@ export function FinancesPage() {
 
       {/* TAB 2: Monthly Budgets (Per-Month Independent Snapshots) */}
       {tab === 'budgets' && (
-        <form onSubmit={handleSaveBudgetLimits} className="surface-card space-y-5 p-5 sm:p-6">
+        <form onSubmit={handleSaveBudgetLimits} className="surface-card space-y-5 overflow-hidden p-4 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-ink">
                 Monatsbudgets für {formatMonthLabel(monthKey)}
               </h2>
@@ -1076,7 +1076,7 @@ export function FinancesPage() {
                   pct > 100 ? 'bg-berry' : pct >= 80 ? 'bg-honey' : 'bg-sage';
 
                 return (
-                  <div key={entry.id} className="surface-subtle p-4">
+                  <div key={entry.id} className="surface-subtle min-w-0 overflow-hidden p-3.5 sm:p-4">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
@@ -1153,9 +1153,9 @@ export function FinancesPage() {
 
       {/* TAB 3: Recurring Expense Templates */}
       {tab === 'recurring' && (
-        <section className="surface-card space-y-4 p-5 sm:p-6">
+        <section className="surface-card space-y-4 overflow-hidden p-4 sm:p-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-ink">Wiederkehrende Fixkosten</h2>
               <p className="text-xs text-muted">
                 Monatliche feste Ausgaben (z. B. Miete, Kita, Internet) lassen sich per 1-Klick in dein Budget übernehmen.
@@ -1167,7 +1167,7 @@ export function FinancesPage() {
                 setRecCategory(expenseCategoryOptions[0]?.id ?? 'housing');
                 setRecModalOpen(true);
               }}
-              className="btn-primary self-end text-sm sm:self-auto"
+              className="btn-primary shrink-0 self-end text-sm sm:self-auto"
             >
               <Plus className="h-4 w-4" />
               Neue Fixkosten
@@ -1188,10 +1188,10 @@ export function FinancesPage() {
                     key={tpl.id}
                     className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="text-xl">{meta.emoji}</span>
-                      <div>
-                        <p className={`text-sm font-semibold ${tpl.active ? 'text-ink' : 'text-muted line-through'}`}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="shrink-0 text-xl">{meta.emoji}</span>
+                      <div className="min-w-0">
+                        <p className={`truncate text-sm font-semibold ${tpl.active ? 'text-ink' : 'text-muted line-through'}`}>
                           {tpl.title}
                         </p>
                         <p className="text-xs text-muted">
@@ -1323,7 +1323,7 @@ export function FinancesPage() {
         subtitle={`Wird direkt auf dein Monatsbudget (${formatMonthLabel(monthKey)}) angerechnet.`}
       >
         <form onSubmit={handleAddExpense} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="tx-amount" className="mb-1.5 block text-sm font-medium">
                 Betrag (€)
@@ -1431,7 +1431,7 @@ export function FinancesPage() {
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="rec-amount" className="mb-1.5 block text-sm font-medium">
                 Betrag (€)

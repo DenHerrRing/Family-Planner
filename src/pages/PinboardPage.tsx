@@ -264,7 +264,7 @@ export function PinboardPage() {
           description="Pinne wichtige Telefonnummern (z. B. Kinderarzt, Schule), WLAN-Infos oder Erinnerungen an."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {combinedNotes.map((note) => {
             const meta = TYPE_META[note.type] ?? TYPE_META.note;
             const Icon = meta.icon;
@@ -274,7 +274,7 @@ export function PinboardPage() {
             return (
               <article
                 key={`${note.scope}-${note.id}`}
-                className="flex flex-col justify-between rounded-2xl border border-line p-5 shadow-xs transition-shadow hover:shadow-md"
+                className="flex min-w-0 flex-col justify-between rounded-2xl border border-line p-5 shadow-xs transition-shadow hover:shadow-md"
                 style={{ backgroundColor: getCardBg(note.color) }}
               >
                 <div>
@@ -427,7 +427,7 @@ export function PinboardPage() {
           </div>
 
           {noteType === 'contact' && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="note-phone" className="mb-1.5 block text-sm font-medium">
                   Telefonnummer

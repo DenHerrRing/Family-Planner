@@ -241,7 +241,7 @@ export function ShoppingPage() {
       {/* Quick Add Form */}
       {selectedListId && (
         <form onSubmit={handleAddItem} className="surface-card p-4 sm:p-5">
-          <div className="grid gap-3 sm:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
             <div className="sm:col-span-5">
               <label htmlFor="shopping-item-name" className="sr-only">
                 Artikelname

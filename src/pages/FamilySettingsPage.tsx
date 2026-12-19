@@ -198,7 +198,7 @@ export function FamilySettingsPage() {
           </p>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="profile-name" className="mb-1.5 block text-xs font-medium text-muted">
               Anzeigename
@@ -338,12 +338,12 @@ export function FamilySettingsPage() {
 
       {/* Parent-Only: Active Invites & Family Name */}
       {isParent && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <section className="surface-card flex flex-col space-y-4 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Link2 className="h-5 w-5 text-accent" />
-                <h2 className="text-base font-bold text-ink">Einladungscodes</h2>
+              <div className="flex min-w-0 items-center gap-2">
+                <Link2 className="h-5 w-5 shrink-0 text-accent" />
+                <h2 className="truncate text-base font-bold text-ink">Einladungscodes</h2>
               </div>
               <button
                 type="button"
@@ -369,8 +369,8 @@ export function FamilySettingsPage() {
                       key={inv.code}
                       className="surface-subtle flex items-center justify-between gap-2 p-3"
                     >
-                      <div>
-                        <p className="font-mono text-sm font-bold tracking-wider text-ink">
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-sm font-bold tracking-wider text-ink">
                           {inv.code}
                         </p>
                         <p className="text-xs text-muted">
@@ -470,7 +470,7 @@ export function FamilySettingsPage() {
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <span className="mb-1.5 block text-xs font-medium text-muted">Farbe</span>
               <div className="flex flex-wrap gap-2">
@@ -506,7 +506,7 @@ export function FamilySettingsPage() {
             </div>
           </div>
 
-          <div className="surface-subtle grid gap-3 p-4 sm:grid-cols-3">
+          <div className="surface-subtle grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
             <div>
               <label htmlFor="child-start" className="mb-1 block text-xs font-medium">
                 Startguthaben (€)

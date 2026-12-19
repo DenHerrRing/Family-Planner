@@ -121,12 +121,16 @@
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
   border-radius: 1.125rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .surface-subtle {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: 0.875rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .input-field {

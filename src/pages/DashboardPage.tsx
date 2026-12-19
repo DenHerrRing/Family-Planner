@@ -251,7 +251,7 @@ export function DashboardPage() {
       </div>
 
       {/* Key Metrics Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link to="/einkauf" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
           <div className="flex items-center justify-between text-muted">
             <span className="text-xs font-semibold uppercase tracking-wide">
@@ -416,7 +416,7 @@ export function DashboardPage() {
       )}
 
       {/* Two-Column Detail Grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Upcoming Tasks */}
         <section className="surface-card p-5">
           <div className="mb-4 flex items-center justify-between">

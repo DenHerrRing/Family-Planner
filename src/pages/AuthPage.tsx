@@ -110,7 +110,7 @@ export function AuthPage() {
           </button>
         </header>
 
-        <div className="my-8 grid items-center gap-10 lg:grid-cols-12">
+        <div className="my-8 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
           {/* Editorial Intro */}
           <div className="space-y-6 lg:col-span-6">
             <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
@@ -121,7 +121,7 @@ export function AuthPage() {
               Haushaltsbuch sowie Taschengeld klar im Blick behalten — auch offline im Supermarkt.
             </p>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="surface-subtle flex items-start gap-3 p-3.5">
                 <ShoppingCart className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
                 <div>

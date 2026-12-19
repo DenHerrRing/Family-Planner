@@ -270,7 +270,7 @@ export function AllowancePage() {
 
       {/* Parent Child Selector */}
       {isParent && accounts.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {accounts.map((acc) => {
             const member = memberForAccount(acc);
             const selected = acc.id === selectedAccountId;
@@ -279,14 +279,14 @@ export function AllowancePage() {
                 key={acc.id}
                 type="button"
                 onClick={() => setSelectedAccountId(acc.id)}
-                className={`surface-card flex items-center justify-between p-4 text-left transition-all ${
+                className={`surface-card flex items-center justify-between gap-2 p-4 text-left transition-all ${
                   selected ? 'ring-2 ring-accent' : 'hover:bg-subtle/40'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <MemberAvatar member={member} size="md" />
-                  <div>
-                    <p className="text-sm font-bold text-ink">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-ink">
                       {member?.displayName ?? 'Kind'}
                     </p>
                     <p className="text-xs text-muted">⭐ {acc.starsBalance} Sterne</p>
@@ -415,7 +415,7 @@ export function AllowancePage() {
           </section>
 
           {/* Two Columns: Savings Goals & Ledger */}
-          <div className="grid gap-6 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Savings Goals */}
             <section className="surface-card p-5 lg:col-span-5">
               <div className="mb-4 flex items-center justify-between">
@@ -447,11 +447,11 @@ export function AllowancePage() {
                     return (
                       <div key={goal.id} className="surface-subtle p-3.5">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-2xl">{goal.emoji}</span>
-                            <div>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="shrink-0 text-2xl">{goal.emoji}</span>
+                            <div className="min-w-0">
                               <p
-                                className={`text-sm font-bold ${
+                                className={`truncate text-sm font-bold ${
                                   goal.completed ? 'text-muted line-through' : 'text-ink'
                                 }`}
                               >
