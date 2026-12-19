@@ -1,0 +1,329 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  Timestamp,
+  doc,
+  getDoc,
+  increment,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+
+let testEnv: RulesTestEnvironment;
+
+const FAMILY_ID = 'fam_1';
+const PARENT_UID = 'parent_anna';
+const CHILD_UID = 'child_mia';
+const OTHER_CHILD_UID = 'child_jonas';
+const OUTSIDER_UID = 'outsider_bob';
+
+beforeAll(async () => {
+  const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
+  testEnv = await initializeTestEnvironment({
+    projectId: 'demo-family-planner',
+    firestore: {
+      rules,
+      host: '127.0.0.1',
+      port: 8080,
+    },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+afterAll(async () => {
+  await testEnv.cleanup();
+});
+
+async function seedFamily() {
+  const now = Timestamp.now();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'families', FAMILY_ID), {
+      name: 'Familie Lindner',
+      currency: 'EUR',
+      createdBy: PARENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'members', PARENT_UID), {
+      uid: PARENT_UID,
+      displayName: 'Anna',
+      role: 'parent',
+      color: 'terracotta',
+      avatarEmoji: '🦊',
+      allowanceAccountId: null,
+      linkedUid: null,
+      inviteCode: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'members', CHILD_UID), {
+      uid: CHILD_UID,
+      displayName: 'Mia',
+      role: 'child',
+      color: 'sage',
+      avatarEmoji: '🐻',
+      allowanceAccountId: CHILD_UID,
+      linkedUid: null,
+      inviteCode: 'CODE1234',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'members', OTHER_CHILD_UID), {
+      uid: OTHER_CHILD_UID,
+      displayName: 'Jonas',
+      role: 'child',
+      color: 'ocean',
+      avatarEmoji: '🚀',
+      allowanceAccountId: OTHER_CHILD_UID,
+      linkedUid: null,
+      inviteCode: 'CODE1234',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID), {
+      memberId: CHILD_UID,
+      ownerUid: CHILD_UID,
+      balanceCents: 2000,
+      starsBalance: 5,
+      regularAmountCents: 500,
+      regularFrequency: 'weekly',
+      lastRegularPeriodKey: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'allowanceAccounts', OTHER_CHILD_UID), {
+      memberId: OTHER_CHILD_UID,
+      ownerUid: OTHER_CHILD_UID,
+      balanceCents: 1500,
+      starsBalance: 2,
+      regularAmountCents: 500,
+      regularFrequency: 'weekly',
+      lastRegularPeriodKey: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'parentNotes', 'secret_1'), {
+      type: 'note',
+      title: 'Geschenke',
+      content: 'Geheim',
+      phone: null,
+      address: null,
+      reminderDate: null,
+      color: 'peach',
+      pinned: true,
+      createdBy: PARENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'financeTransactions', 'tx_1'), {
+      type: 'expense',
+      amountCents: 12000,
+      category: 'groceries',
+      date: '2026-12-10',
+      monthKey: '2026-12',
+      paidByMemberId: PARENT_UID,
+      note: 'Supermarkt',
+      recurringTemplateId: null,
+      createdBy: PARENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(db, 'families', FAMILY_ID, 'tasks', 'bonus_task'), {
+      title: 'Zimmer aufräumen',
+      description: '',
+      assigneeMemberId: CHILD_UID,
+      dueDate: '2026-12-20',
+      recurrence: 'weekly',
+      rewardCents: 200,
+      rewardStars: 2,
+      requiresApproval: true,
+      status: 'open',
+      completedBy: null,
+      approvedBy: null,
+      completedAt: null,
+      createdBy: PARENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+}
+
+describe('Family Planner Firestore Security Rules', () => {
+  it('allows founding a new family + parent member in an atomic batch', async () => {
+    const db = testEnv.authenticatedContext(PARENT_UID).firestore();
+    const now = Timestamp.now();
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'families', 'new_fam'), {
+      name: 'Familie Neu',
+      currency: 'EUR',
+      createdBy: PARENT_UID,
+      createdAt: now,
+      updatedAt: now,
+    });
+    batch.set(doc(db, 'families', 'new_fam', 'members', PARENT_UID), {
+      uid: PARENT_UID,
+      displayName: 'Anna',
+      role: 'parent',
+      color: 'terracotta',
+      avatarEmoji: '🦊',
+      allowanceAccountId: null,
+      linkedUid: null,
+      inviteCode: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('blocks outsiders from reading any family data', async () => {
+    await seedFamily();
+    const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+    await assertFails(getDoc(doc(outsiderDb, 'families', FAMILY_ID)));
+    await assertFails(getDoc(doc(outsiderDb, 'families', FAMILY_ID, 'tasks', 'bonus_task')));
+    await assertFails(
+      getDoc(doc(outsiderDb, 'families', FAMILY_ID, 'financeTransactions', 'tx_1'))
+    );
+  });
+
+  it('blocks children from reading parentNotes and Haushaltsbuch finances', async () => {
+    await seedFamily();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+    const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
+
+    await assertSucceeds(getDoc(doc(parentDb, 'families', FAMILY_ID, 'parentNotes', 'secret_1')));
+    await assertSucceeds(
+      getDoc(doc(parentDb, 'families', FAMILY_ID, 'financeTransactions', 'tx_1'))
+    );
+
+    await assertFails(getDoc(doc(childDb, 'families', FAMILY_ID, 'parentNotes', 'secret_1')));
+    await assertFails(
+      getDoc(doc(childDb, 'families', FAMILY_ID, 'financeTransactions', 'tx_1'))
+    );
+  });
+
+  it('isolates child allowance accounts so siblings cannot view or edit each other', async () => {
+    await seedFamily();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+
+    await assertSucceeds(
+      getDoc(doc(childDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID))
+    );
+    await assertFails(
+      getDoc(doc(childDb, 'families', FAMILY_ID, 'allowanceAccounts', OTHER_CHILD_UID))
+    );
+    // Child cannot self-credit their balance
+    await assertFails(
+      updateDoc(doc(childDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID), {
+        balanceCents: 999999,
+        updatedAt: Timestamp.now(),
+      })
+    );
+  });
+
+  it('enforces child task approval workflow (can submit pending_approval, never self-approve done)', async () => {
+    await seedFamily();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+    const now = Timestamp.now();
+
+    // Self-approving a rewarded task directly to 'done' MUST fail
+    await assertFails(
+      updateDoc(doc(childDb, 'families', FAMILY_ID, 'tasks', 'bonus_task'), {
+        status: 'done',
+        completedBy: CHILD_UID,
+        completedAt: now,
+        updatedAt: now,
+      })
+    );
+
+    // Submitting for parent approval MUST succeed
+    await assertSucceeds(
+      updateDoc(doc(childDb, 'families', FAMILY_ID, 'tasks', 'bonus_task'), {
+        status: 'pending_approval',
+        completedBy: CHILD_UID,
+        completedAt: now,
+        updatedAt: now,
+      })
+    );
+  });
+
+  it('supports atomic invite redemption and prevents privilege escalation', async () => {
+    await seedFamily();
+    const now = Timestamp.now();
+    const future = Timestamp.fromMillis(Date.now() + 86400000);
+
+    const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
+    await assertSucceeds(
+      setDoc(doc(parentDb, 'invites', 'JOIN2026'), {
+        code: 'JOIN2026',
+        familyId: FAMILY_ID,
+        familyName: 'Familie Lindner',
+        role: 'child',
+        targetMemberId: null,
+        createdBy: PARENT_UID,
+        createdAt: now,
+        expiresAt: future,
+        maxUses: 2,
+        usedCount: 0,
+        active: true,
+      })
+    );
+
+    // Outsider tries to escalate to 'parent' using a 'child' invite -> MUST fail
+    const badDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+    const badBatch = writeBatch(badDb);
+    badBatch.update(doc(badDb, 'invites', 'JOIN2026'), { usedCount: increment(1) });
+    badBatch.set(doc(badDb, 'families', FAMILY_ID, 'members', OUTSIDER_UID), {
+      uid: OUTSIDER_UID,
+      displayName: 'Bob',
+      role: 'parent',
+      color: 'ocean',
+      avatarEmoji: '🦁',
+      allowanceAccountId: null,
+      linkedUid: null,
+      inviteCode: 'JOIN2026',
+      createdAt: now,
+      updatedAt: now,
+    });
+    await assertFails(badBatch.commit());
+
+    // Valid child join batch -> MUST succeed
+    const goodBatch = writeBatch(badDb);
+    goodBatch.update(doc(badDb, 'invites', 'JOIN2026'), { usedCount: increment(1) });
+    goodBatch.set(doc(badDb, 'families', FAMILY_ID, 'members', OUTSIDER_UID), {
+      uid: OUTSIDER_UID,
+      displayName: 'Lena',
+      role: 'child',
+      color: 'coral',
+      avatarEmoji: '🌻',
+      allowanceAccountId: OUTSIDER_UID,
+      linkedUid: null,
+      inviteCode: 'JOIN2026',
+      createdAt: now,
+      updatedAt: now,
+    });
+    goodBatch.set(doc(badDb, 'families', FAMILY_ID, 'allowanceAccounts', OUTSIDER_UID), {
+      memberId: OUTSIDER_UID,
+      ownerUid: OUTSIDER_UID,
+      balanceCents: 0,
+      starsBalance: 0,
+      regularAmountCents: 0,
+      regularFrequency: 'none',
+      lastRegularPeriodKey: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await assertSucceeds(goodBatch.commit());
+  });
+});

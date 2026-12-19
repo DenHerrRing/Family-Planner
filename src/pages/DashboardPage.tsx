@@ -1,0 +1,478 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  CheckSquare,
+  Clock,
+  Coins,
+  Phone,
+  PiggyBank,
+  Pin,
+  ShoppingCart,
+  Sparkles,
+  StickyNote,
+} from 'lucide-react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import { useFamily } from '../contexts/FamilyContext';
+import {
+  currentMonthKey,
+  formatEuro,
+  formatGermanDate,
+  formatMonthLabel,
+  formatRelativeDueDate,
+} from '../lib/format';
+import { approveOrCompleteTaskByParent } from '../services/taskService';
+import { MemberAvatar } from '../components/ui/MemberAvatar';
+import type {
+  AllowanceAccount,
+  FamilyTask,
+  FinanceTransaction,
+  PinboardNote,
+  SavingsGoal,
+  ShoppingList,
+} from '../types/models';
+
+export function DashboardPage() {
+  const { user } = useAuth();
+  const { family, familyId, members, currentMember, isParent, getMemberById } = useFamily();
+
+  const [tasks, setTasks] = useState<FamilyTask[]>([]);
+  const [lists, setLists] = useState<ShoppingList[]>([]);
+  const [openShoppingCount, setOpenShoppingCount] = useState(0);
+  const [pinnedNotes, setPinnedNotes] = useState<PinboardNote[]>([]);
+  const [monthTransactions, setMonthTransactions] = useState<FinanceTransaction[]>([]);
+  const [childAccount, setChildAccount] = useState<AllowanceAccount | null>(null);
+  const [childGoals, setChildGoals] = useState<SavingsGoal[]>([]);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+
+  const monthKey = currentMonthKey();
+
+  useEffect(() => {
+    if (!familyId) return;
+
+    const unsubTasks = onSnapshot(
+      query(collection(db, 'families', familyId, 'tasks'), orderBy('createdAt', 'desc')),
+      (snap) => {
+        setTasks(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FamilyTask, 'id'>) })));
+      }
+    );
+
+    const unsubLists = onSnapshot(
+      query(collection(db, 'families', familyId, 'shoppingLists'), orderBy('sortOrder', 'asc')),
+      (snap) => {
+        setLists(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ShoppingList, 'id'>) })));
+      }
+    );
+
+    const unsubNotes = onSnapshot(
+      query(
+        collection(db, 'families', familyId, 'notes'),
+        where('pinned', '==', true)
+      ),
+      (snap) => {
+        setPinnedNotes(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PinboardNote, 'id'>), scope: 'family' }))
+        );
+      }
+    );
+
+    return () => {
+      unsubTasks();
+      unsubLists();
+      unsubNotes();
+    };
+  }, [familyId]);
+
+  // Listen to open items on the primary shopping list for quick badge count
+  useEffect(() => {
+    if (!familyId || lists.length === 0) {
+      setOpenShoppingCount(0);
+      return;
+    }
+    const primaryListId = lists[0].id;
+    const unsub = onSnapshot(
+      query(
+        collection(db, 'families', familyId, 'shoppingLists', primaryListId, 'items'),
+        where('checked', '==', false)
+      ),
+      (snap) => setOpenShoppingCount(snap.size)
+    );
+    return unsub;
+  }, [familyId, lists]);
+
+  // Parents: subscribe to current month's finance summary
+  useEffect(() => {
+    if (!familyId || !isParent) {
+      setMonthTransactions([]);
+      return;
+    }
+    const unsub = onSnapshot(
+      query(
+        collection(db, 'families', familyId, 'financeTransactions'),
+        where('monthKey', '==', monthKey)
+      ),
+      (snap) => {
+        setMonthTransactions(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FinanceTransaction, 'id'>) }))
+        );
+      }
+    );
+    return unsub;
+  }, [familyId, isParent, monthKey]);
+
+  // Children: subscribe to own allowance account and goals
+  useEffect(() => {
+    const accountId = currentMember?.allowanceAccountId;
+    if (!familyId || isParent || !accountId) {
+      setChildAccount(null);
+      setChildGoals([]);
+      return;
+    }
+
+    const unsubAcc = onSnapshot(
+      doc(db, 'families', familyId, 'allowanceAccounts', accountId),
+      (snap) => {
+        if (snap.exists()) {
+          setChildAccount({ id: snap.id, ...(snap.data() as Omit<AllowanceAccount, 'id'>) });
+        }
+      }
+    );
+
+    const unsubGoals = onSnapshot(
+      collection(db, 'families', familyId, 'allowanceAccounts', accountId, 'goals'),
+      (snap) => {
+        setChildGoals(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SavingsGoal, 'id'>) }))
+        );
+      }
+    );
+
+    return () => {
+      unsubAcc();
+      unsubGoals();
+    };
+  }, [familyId, isParent, currentMember?.allowanceAccountId]);
+
+  const pendingApprovals = useMemo(
+    () => tasks.filter((t) => t.status === 'pending_approval'),
+    [tasks]
+  );
+
+  const openTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status === 'open')
+        .sort((a, b) => (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31')),
+    [tasks]
+  );
+
+  const financeTotals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const tx of monthTransactions) {
+      if (tx.type === 'income') income += tx.amountCents;
+      else expense += tx.amountCents;
+    }
+    return { income, expense, balance: income - expense };
+  }, [monthTransactions]);
+
+  const todayFormatted = new Intl.DateTimeFormat('de-DE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
+
+  const handleQuickApprove = async (task: FamilyTask) => {
+    if (!familyId || !user) return;
+    setApprovingId(task.id);
+    try {
+      await approveOrCompleteTaskByParent({
+        familyId,
+        task,
+        parentUid: user.uid,
+        members,
+      });
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const activeGoal = childGoals.find((g) => !g.completed) ?? null;
+
+  return (
+    <div className="animate-in space-y-6">
+      {/* Header Greeting */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium capitalize text-muted">{todayFormatted}</p>
+          <h1 className="font-display mt-1 text-3xl font-bold tracking-tight text-ink">
+            Hallo {currentMember?.displayName ?? 'Familie'}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Hier ist euer aktueller Überblick für <strong>{family?.name}</strong>.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link to="/einkauf" className="btn-secondary text-sm">
+            <ShoppingCart className="h-4 w-4 text-accent" />
+            Einkaufsliste
+          </Link>
+          <Link to="/aufgaben" className="btn-primary text-sm">
+            <CheckSquare className="h-4 w-4" />
+            Aufgaben
+          </Link>
+        </div>
+      </div>
+
+      {/* Key Metrics Strip */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link to="/einkauf" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center justify-between text-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">
+              {lists[0]?.name ?? 'Einkaufsliste'}
+            </span>
+            <ShoppingCart className="h-4 w-4 text-accent" />
+          </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{openShoppingCount}</p>
+          <p className="mt-0.5 text-xs text-muted">offene Artikel in der Hauptliste</p>
+        </Link>
+
+        <Link to="/aufgaben" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center justify-between text-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Offene Aufgaben</span>
+            <CheckSquare className="h-4 w-4 text-sage" />
+          </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{openTasks.length}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {pendingApprovals.length > 0
+              ? `${pendingApprovals.length} warten auf Freigabe`
+              : 'Alles im Plan'}
+          </p>
+        </Link>
+
+        <Link to="/pinnwand" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
+          <div className="flex items-center justify-between text-muted">
+            <span className="text-xs font-semibold uppercase tracking-wide">Angepinnt</span>
+            <StickyNote className="h-4 w-4 text-honey" />
+          </div>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-ink">{pinnedNotes.length}</p>
+          <p className="mt-0.5 text-xs text-muted">wichtige Familien-Karten</p>
+        </Link>
+
+        {isParent ? (
+          <Link to="/finanzen" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold uppercase tracking-wide">
+                {formatMonthLabel(monthKey)}
+              </span>
+              <Coins className="h-4 w-4 text-ocean" />
+            </div>
+            <p
+              className={`tabular-nums mt-2 text-2xl font-bold ${
+                financeTotals.balance >= 0 ? 'text-sage' : 'text-berry'
+              }`}
+            >
+              {formatEuro(financeTotals.balance)}
+            </p>
+            <p className="tabular-nums mt-0.5 text-xs text-muted">
+              Ausgaben: {formatEuro(financeTotals.expense)}
+            </p>
+          </Link>
+        ) : (
+          <Link to="/taschengeld" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
+            <div className="flex items-center justify-between text-muted">
+              <span className="text-xs font-semibold uppercase tracking-wide">Mein Taschengeld</span>
+              <PiggyBank className="h-4 w-4 text-ocean" />
+            </div>
+            <p className="tabular-nums mt-2 text-2xl font-bold text-sage">
+              {formatEuro(childAccount?.balanceCents ?? 0)}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              ⭐ {childAccount?.starsBalance ?? 0} gesammelte Sterne
+            </p>
+          </Link>
+        )}
+      </div>
+
+      {/* Parent Approval Queue (only shown when items are waiting) */}
+      {isParent && pendingApprovals.length > 0 && (
+        <section className="surface-card p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-honey" />
+              <h2 className="text-base font-bold text-ink">
+                Wartet auf Eltern-Freigabe ({pendingApprovals.length})
+              </h2>
+            </div>
+            <Link to="/aufgaben" className="text-xs font-semibold text-accent hover:underline">
+              Alle ansehen
+            </Link>
+          </div>
+          <div className="space-y-2.5">
+            {pendingApprovals.map((task) => {
+              const assignee = getMemberById(task.completedBy || task.assigneeMemberId);
+              return (
+                <div
+                  key={task.id}
+                  className="surface-subtle flex flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-center gap-3">
+                    <MemberAvatar member={assignee} size="sm" />
+                    <div>
+                      <p className="text-sm font-semibold text-ink">{task.title}</p>
+                      <p className="text-xs text-muted">
+                        Eingereicht von {assignee?.displayName ?? 'Kind'}
+                        {task.rewardCents > 0 && ` · Bonus ${formatEuro(task.rewardCents)}`}
+                        {task.rewardStars > 0 && ` · +${task.rewardStars} ⭐`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={approvingId === task.id}
+                    onClick={() => handleQuickApprove(task)}
+                    className="btn-primary py-1.5 text-xs"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {approvingId === task.id ? 'Wird verbucht…' : 'Freigeben & gutschreiben'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Child Savings Goal Highlight */}
+      {!isParent && activeGoal && childAccount && (
+        <section className="surface-card p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="text-2xl">{activeGoal.emoji}</span>
+              <div>
+                <h2 className="text-base font-bold text-ink">Dein Sparziel: {activeGoal.title}</h2>
+                <p className="tabular-nums text-xs text-muted">
+                  {formatEuro(Math.max(0, childAccount.balanceCents))} von {formatEuro(activeGoal.targetCents)}
+                </p>
+              </div>
+            </div>
+            <Link to="/taschengeld" className="btn-ghost text-xs">
+              Details <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-subtle">
+            <div
+              className="h-full rounded-full bg-sage transition-all"
+              style={{
+                width: `${Math.min(100, Math.max(0, Math.round((childAccount.balanceCents / activeGoal.targetCents) * 100)))}%`,
+              }}
+            />
+          </div>
+        </section>
+      )}
+
+      {/* Two-Column Detail Grid */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Upcoming Tasks */}
+        <section className="surface-card p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-ink">Nächste Aufgaben</h2>
+            <Link to="/aufgaben" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+              Alle Aufgaben <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {openTasks.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">
+              Aktuell sind alle Aufgaben erledigt. Super gemacht!
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {openTasks.slice(0, 5).map((task) => {
+                const assignee = getMemberById(task.assigneeMemberId);
+                const due = formatRelativeDueDate(task.dueDate);
+                return (
+                  <li
+                    key={task.id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-subtle/60 px-3.5 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <MemberAvatar member={assignee} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">{task.title}</p>
+                        <p className={`text-xs ${due.isOverdue ? 'font-semibold text-berry' : 'text-muted'}`}>
+                          {due.label}
+                          {assignee ? ` · ${assignee.displayName}` : ' · Alle'}
+                        </p>
+                      </div>
+                    </div>
+                    {(task.rewardCents > 0 || task.rewardStars > 0) && (
+                      <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
+                        <Sparkles className="h-3 w-3" />
+                        {task.rewardCents > 0 ? formatEuro(task.rewardCents) : `${task.rewardStars} ⭐`}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Pinned Notes */}
+        <section className="surface-card p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-ink">Familien-Pinnwand</h2>
+            <Link to="/pinnwand" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+              Zur Pinnwand <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {pinnedNotes.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">
+              Noch keine angepinnten Notizen oder Kontakte.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {pinnedNotes.slice(0, 4).map((note) => (
+                <div key={note.id} className="rounded-xl bg-subtle/60 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-ink">{note.title}</p>
+                    <Pin className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  </div>
+                  {note.content && (
+                    <p className="mt-1 line-clamp-2 text-xs text-muted">{note.content}</p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
+                    {note.phone && (
+                      <a href={`tel:${note.phone}`} className="inline-flex items-center gap-1 font-medium text-ocean hover:underline">
+                        <Phone className="h-3 w-3" />
+                        {note.phone}
+                      </a>
+                    )}
+                    {note.reminderDate && (
+                      <span className="font-medium text-honey">
+                        Erinnerung: {formatGermanDate(note.reminderDate)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

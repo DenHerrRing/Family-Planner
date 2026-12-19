@@ -1,0 +1,1141 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Family Planner (Multi-Tenant, Spark Plan)
+// ===============================================================
+//
+// 1. Collection: users/{uid}
+//    Document ID: Firebase Auth UID
+//    Fields (all required):
+//      - uid: string (== uid, immutable)
+//      - email: string (<= 254, valid email or empty string)
+//      - displayName: string (1..80)
+//      - photoURL: string (<= 2048, http/https URL or empty) or null
+//      - activeFamilyId: string (1..128) or null
+//      - familyIds: list of string (each 1..128), size <= 10
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 2. Collection: invites/{code}
+//    Document ID: 8-char uppercase invite code (6..16 chars)
+//    Fields (all required):
+//      - code: string (== code, 6..16, immutable)
+//      - familyId: string (1..128, immutable)
+//      - familyName: string (1..80, immutable)
+//      - role: 'parent' | 'child' (immutable)
+//      - targetMemberId: string (1..128) or null (immutable; if non-null, role == 'child' & maxUses == 1)
+//      - createdBy: string (1..128, == auth.uid on create, immutable)
+//      - createdAt: timestamp (immutable)
+//      - expiresAt: timestamp (> request.time on create)
+//      - maxUses: int (1..20; == 1 if targetMemberId != null)
+//      - usedCount: int (0..20; == 0 on create; +1 only on valid redemption batch)
+//      - active: bool (true on create)
+//
+// 3. Collection: families/{familyId}
+//    Document ID: auto-generated family ID
+//    Fields (all required):
+//      - name: string (1..80)
+//      - currency: 'EUR' (immutable)
+//      - createdBy: string (1..128, == auth.uid on create, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 4. Subcollection: families/{familyId}/members/{memberId}
+//    Document ID: Firebase Auth UID (parent/child) or generated ID (managed_child)
+//    Fields (all required):
+//      - uid: string (== memberId for parent/child) or null (for managed_child) (immutable)
+//      - displayName: string (1..60)
+//      - role: 'parent' | 'child' | 'managed_child'
+//      - color: string (1..30)
+//      - avatarEmoji: string (1..16)
+//      - allowanceAccountId: string (1..128; == memberId for managed_child) or null
+//      - linkedUid: string (1..128) or null (always null for parent/child)
+//      - inviteCode: string (6..16) or null (immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 5. Subcollection: families/{familyId}/shoppingLists/{listId}
+//    Fields (all required):
+//      - name: string (1..60)
+//      - icon: string (1..16)
+//      - sortOrder: int (0..1000)
+//      - createdBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 6. Subcollection: families/{familyId}/shoppingLists/{listId}/items/{itemId}
+//    Fields (all required):
+//      - name: string (1..100)
+//      - quantity: number (> 0 && <= 9999)
+//      - unit: string (0..30)
+//      - category: string (1..40)
+//      - checked: bool
+//      - checkedBy: string (1..128) or null
+//      - addedBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 7. Subcollection: families/{familyId}/frequentItems/{itemId}
+//    Fields (all required):
+//      - name: string (1..100)
+//      - normalizedName: string (1..100)
+//      - defaultCategory: string (1..40)
+//      - defaultUnit: string (0..30)
+//      - useCount: int (1..1000000)
+//      - lastUsedAt: timestamp
+//
+// 8. Subcollection: families/{familyId}/tasks/{taskId}
+//    Fields (all required):
+//      - title: string (1..120)
+//      - description: string (0..1000)
+//      - assigneeMemberId: string (1..128) or null
+//      - dueDate: string (0..20) or null
+//      - recurrence: 'none' | 'daily' | 'weekly' | 'monthly'
+//      - rewardCents: int (0..100000)
+//      - rewardStars: int (0..1000)
+//      - requiresApproval: bool
+//      - status: 'open' | 'pending_approval' | 'done'
+//      - completedBy: string (1..128) or null
+//      - approvedBy: string (1..128) or null
+//      - completedAt: timestamp or null
+//      - createdBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 9. Subcollection: families/{familyId}/notes/{noteId}
+// 10. Subcollection: families/{familyId}/parentNotes/{noteId} (parents-only)
+//    Fields (all required):
+//      - type: 'note' | 'contact' | 'reminder'
+//      - title: string (1..120)
+//      - content: string (0..3000)
+//      - phone: string (0..50) or null
+//      - address: string (0..200) or null
+//      - reminderDate: string (0..20) or null
+//      - color: string (1..30)
+//      - pinned: bool
+//      - createdBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 11. Subcollection: families/{familyId}/financeTransactions/{txId} (parents-only)
+//    Fields (all required):
+//      - type: 'income' | 'expense'
+//      - amountCents: int (1..100000000)
+//      - category: string (1..50)
+//      - date: string (10..20, YYYY-MM-DD prefix)
+//      - monthKey: string (7..7, YYYY-MM)
+//      - paidByMemberId: string (1..128)
+//      - note: string (0..300)
+//      - recurringTemplateId: string (1..128) or null
+//      - createdBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 12. Subcollection: families/{familyId}/financeBudgets/{monthKey} (parents-only)
+//    Fields (all required):
+//      - monthKey: string (== monthKey, 7..7, YYYY-MM, immutable)
+//      - limitsByCategory: map (size <= 30)
+//      - updatedBy: string (1..128, == auth.uid on write)
+//      - updatedAt: timestamp
+//
+// 13. Subcollection: families/{familyId}/financeRecurring/{templateId} (parents-only)
+//    Fields (all required):
+//      - type: 'income' | 'expense'
+//      - title: string (1..100)
+//      - amountCents: int (1..100000000)
+//      - category: string (1..50)
+//      - dayOfMonth: int (1..31)
+//      - active: bool
+//      - lastAppliedMonth: string (7..7, YYYY-MM) or null
+//      - createdBy: string (1..128, immutable)
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+// 14. Subcollection: families/{familyId}/allowanceAccounts/{accountId}
+//    Fields (all required):
+//      - memberId: string (== accountId, 1..128, immutable)
+//      - ownerUid: string (1..128) or null
+//      - balanceCents: int (-10000000..100000000)
+//      - starsBalance: int (0..1000000)
+//      - regularAmountCents: int (0..10000000)
+//      - regularFrequency: 'none' | 'weekly' | 'monthly'
+//      - lastRegularPeriodKey: string (1..20) or null
+//      - createdAt: timestamp (immutable)
+//      - updatedAt: timestamp
+//
+//    14a. Subcollection: .../allowanceAccounts/{accountId}/transactions/{txId}
+//         Fields (all required, immutable ledger):
+//           - type: 'deposit' | 'withdrawal' | 'task_bonus' | 'regular_allowance'
+//           - amountCents: int (-10000000..10000000)
+//           - starsDelta: int (-10000..10000)
+//           - description: string (1..200)
+//           - taskId: string (1..128) or null
+//           - periodKey: string (1..20) or null
+//           - createdBy: string (1..128)
+//           - createdAt: timestamp
+//
+//    14b. Subcollection: .../allowanceAccounts/{accountId}/goals/{goalId}
+//         Fields (all required):
+//           - title: string (1..100)
+//           - targetCents: int (1..100000000)
+//           - emoji: string (1..16)
+//           - completed: bool
+//           - createdBy: string (1..128, immutable)
+//           - createdAt: timestamp (immutable)
+//           - updatedAt: timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth & Ownership Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // ===============================================================
+    // Schema & Primitive Validation Helpers
+    // ===============================================================
+
+    function hasExactFields(data, fields) {
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStringBetween(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNullableString(val, minLen, maxLen) {
+      return val == null || isStringBetween(val, minLen, maxLen);
+    }
+
+    function isValidId(val) {
+      return isStringBetween(val, 1, 128);
+    }
+
+    function isNullableId(val) {
+      return val == null || isValidId(val);
+    }
+
+    function isIntBetween(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isNullableTimestamp(val) {
+      return val == null || val is timestamp;
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidMonthKey(val) {
+      return val is string &&
+        val.size() == 7 &&
+        val.matches("^\\d{4}-\\d{2}$");
+    }
+
+    function isValidDatePrefix(val) {
+      return val is string &&
+        val.size() >= 10 &&
+        val.size() <= 20 &&
+        val.matches("^\\d{4}-\\d{2}-\\d{2}.*$");
+    }
+
+    // Deep inspection for familyIds list (max 10 valid non-empty ID strings)
+    function isValidFamilyIdList(lst) {
+      return lst is list &&
+        lst.size() <= 10 &&
+        (lst.size() < 1 || isValidId(lst[0])) &&
+        (lst.size() < 2 || isValidId(lst[1])) &&
+        (lst.size() < 3 || isValidId(lst[2])) &&
+        (lst.size() < 4 || isValidId(lst[3])) &&
+        (lst.size() < 5 || isValidId(lst[4])) &&
+        (lst.size() < 6 || isValidId(lst[5])) &&
+        (lst.size() < 7 || isValidId(lst[6])) &&
+        (lst.size() < 8 || isValidId(lst[7])) &&
+        (lst.size() < 9 || isValidId(lst[8])) &&
+        (lst.size() < 10 || isValidId(lst[9]));
+    }
+
+    // ===============================================================
+    // Multi-Tenant Family Membership & RBAC Helpers
+    // ===============================================================
+
+    function familyPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+
+    function memberPath(familyId, memberId) {
+      return /databases/$(database)/documents/families/$(familyId)/members/$(memberId);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+
+    function allowanceAccountPath(familyId, accountId) {
+      return /databases/$(database)/documents/families/$(familyId)/allowanceAccounts/$(accountId);
+    }
+
+    function isFamilyMember(familyId) {
+      return isAuthenticated() &&
+        exists(memberPath(familyId, request.auth.uid)) &&
+        get(memberPath(familyId, request.auth.uid)).data.role in ['parent', 'child'];
+    }
+
+    function isFamilyParent(familyId) {
+      return isAuthenticated() &&
+        exists(memberPath(familyId, request.auth.uid)) &&
+        get(memberPath(familyId, request.auth.uid)).data.role == 'parent';
+    }
+
+    function isFamilyChild(familyId) {
+      return isAuthenticated() &&
+        exists(memberPath(familyId, request.auth.uid)) &&
+        get(memberPath(familyId, request.auth.uid)).data.role == 'child';
+    }
+
+    // Call only after isFamilyChild(familyId) has succeeded
+    function myAllowanceAccountId(familyId) {
+      return get(memberPath(familyId, request.auth.uid)).data.allowanceAccountId;
+    }
+
+    function isAllowanceAccountOwner(familyId, accountId) {
+      return exists(allowanceAccountPath(familyId, accountId)) &&
+        get(allowanceAccountPath(familyId, accountId)).data.ownerUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasExactFields(data, [
+          'uid', 'email', 'displayName', 'photoURL',
+          'activeFamilyId', 'familyIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() <= 254 &&
+          (data.email == '' || isValidEmail(data.email)) &&
+        isStringBetween(data.displayName, 1, 80) &&
+        (data.photoURL == null || data.photoURL == '' || isValidUrl(data.photoURL)) &&
+        isNullableId(data.activeFamilyId) &&
+        isValidFamilyIdList(data.familyIds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, code) {
+      return hasExactFields(data, [
+          'code', 'familyId', 'familyName', 'role', 'targetMemberId',
+          'createdBy', 'createdAt', 'expiresAt', 'maxUses', 'usedCount', 'active'
+        ]) &&
+        isStringBetween(data.code, 6, 16) &&
+        data.code == code &&
+        isValidId(data.familyId) &&
+        isStringBetween(data.familyName, 1, 80) &&
+        data.role in ['parent', 'child'] &&
+        isNullableId(data.targetMemberId) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.expiresAt is timestamp &&
+        isIntBetween(data.maxUses, 1, 20) &&
+        (data.targetMemberId == null || (data.maxUses == 1 && data.role == 'child')) &&
+        isIntBetween(data.usedCount, 0, 20) &&
+        data.active is bool;
+    }
+
+    function isValidFamily(data) {
+      return hasExactFields(data, [
+          'name', 'currency', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.name, 1, 80) &&
+        data.currency == 'EUR' &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, memberId) {
+      return hasExactFields(data, [
+          'uid', 'displayName', 'role', 'color', 'avatarEmoji',
+          'allowanceAccountId', 'linkedUid', 'inviteCode', 'createdAt', 'updatedAt'
+        ]) &&
+        isNullableId(data.uid) &&
+        isStringBetween(data.displayName, 1, 60) &&
+        data.role in ['parent', 'child', 'managed_child'] &&
+        isStringBetween(data.color, 1, 30) &&
+        isStringBetween(data.avatarEmoji, 1, 16) &&
+        isNullableId(data.allowanceAccountId) &&
+        isNullableId(data.linkedUid) &&
+        isNullableString(data.inviteCode, 6, 16) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (
+          (data.role == 'managed_child' &&
+            data.uid == null &&
+            data.allowanceAccountId == memberId) ||
+          (data.role in ['parent', 'child'] &&
+            data.uid == memberId &&
+            data.linkedUid == null)
+        );
+    }
+
+    function isValidShoppingList(data) {
+      return hasExactFields(data, [
+          'name', 'icon', 'sortOrder', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.name, 1, 60) &&
+        isStringBetween(data.icon, 1, 16) &&
+        isIntBetween(data.sortOrder, 0, 1000) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidShoppingItem(data) {
+      return hasExactFields(data, [
+          'name', 'quantity', 'unit', 'category', 'checked',
+          'checkedBy', 'addedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.name, 1, 100) &&
+        data.quantity is number && data.quantity > 0 && data.quantity <= 9999 &&
+        isStringBetween(data.unit, 0, 30) &&
+        isStringBetween(data.category, 1, 40) &&
+        data.checked is bool &&
+        isNullableId(data.checkedBy) &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFrequentItem(data) {
+      return hasExactFields(data, [
+          'name', 'normalizedName', 'defaultCategory',
+          'defaultUnit', 'useCount', 'lastUsedAt'
+        ]) &&
+        isStringBetween(data.name, 1, 100) &&
+        isStringBetween(data.normalizedName, 1, 100) &&
+        isStringBetween(data.defaultCategory, 1, 40) &&
+        isStringBetween(data.defaultUnit, 0, 30) &&
+        isIntBetween(data.useCount, 1, 1000000) &&
+        data.lastUsedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return hasExactFields(data, [
+          'title', 'description', 'assigneeMemberId', 'dueDate', 'recurrence',
+          'rewardCents', 'rewardStars', 'requiresApproval', 'status',
+          'completedBy', 'approvedBy', 'completedAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.title, 1, 120) &&
+        isStringBetween(data.description, 0, 1000) &&
+        isNullableId(data.assigneeMemberId) &&
+        isNullableString(data.dueDate, 0, 20) &&
+        data.recurrence in ['none', 'daily', 'weekly', 'monthly'] &&
+        isIntBetween(data.rewardCents, 0, 100000) &&
+        isIntBetween(data.rewardStars, 0, 1000) &&
+        data.requiresApproval is bool &&
+        data.status in ['open', 'pending_approval', 'done'] &&
+        isNullableId(data.completedBy) &&
+        isNullableId(data.approvedBy) &&
+        isNullableTimestamp(data.completedAt) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return hasExactFields(data, [
+          'type', 'title', 'content', 'phone', 'address', 'reminderDate',
+          'color', 'pinned', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.type in ['note', 'contact', 'reminder'] &&
+        isStringBetween(data.title, 1, 120) &&
+        isStringBetween(data.content, 0, 3000) &&
+        isNullableString(data.phone, 0, 50) &&
+        isNullableString(data.address, 0, 200) &&
+        isNullableString(data.reminderDate, 0, 20) &&
+        isStringBetween(data.color, 1, 30) &&
+        data.pinned is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceTransaction(data) {
+      return hasExactFields(data, [
+          'type', 'amountCents', 'category', 'date', 'monthKey',
+          'paidByMemberId', 'note', 'recurringTemplateId',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.type in ['income', 'expense'] &&
+        isIntBetween(data.amountCents, 1, 100000000) &&
+        isStringBetween(data.category, 1, 50) &&
+        isValidDatePrefix(data.date) &&
+        isValidMonthKey(data.monthKey) &&
+        isValidId(data.paidByMemberId) &&
+        isStringBetween(data.note, 0, 300) &&
+        isNullableId(data.recurringTemplateId) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceBudget(data, monthKey) {
+      return hasExactFields(data, [
+          'monthKey', 'limitsByCategory', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidMonthKey(data.monthKey) &&
+        data.monthKey == monthKey &&
+        data.limitsByCategory is map &&
+        data.limitsByCategory.size() <= 30 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceRecurring(data) {
+      return hasExactFields(data, [
+          'type', 'title', 'amountCents', 'category', 'dayOfMonth',
+          'active', 'lastAppliedMonth', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.type in ['income', 'expense'] &&
+        isStringBetween(data.title, 1, 100) &&
+        isIntBetween(data.amountCents, 1, 100000000) &&
+        isStringBetween(data.category, 1, 50) &&
+        isIntBetween(data.dayOfMonth, 1, 31) &&
+        data.active is bool &&
+        (data.lastAppliedMonth == null || isValidMonthKey(data.lastAppliedMonth)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAllowanceAccount(data, accountId) {
+      return hasExactFields(data, [
+          'memberId', 'ownerUid', 'balanceCents', 'starsBalance',
+          'regularAmountCents', 'regularFrequency', 'lastRegularPeriodKey',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.memberId) &&
+        data.memberId == accountId &&
+        isNullableId(data.ownerUid) &&
+        isIntBetween(data.balanceCents, -10000000, 100000000) &&
+        isIntBetween(data.starsBalance, 0, 1000000) &&
+        isIntBetween(data.regularAmountCents, 0, 10000000) &&
+        data.regularFrequency in ['none', 'weekly', 'monthly'] &&
+        isNullableString(data.lastRegularPeriodKey, 1, 20) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAllowanceTransaction(data) {
+      return hasExactFields(data, [
+          'type', 'amountCents', 'starsDelta', 'description',
+          'taskId', 'periodKey', 'createdBy', 'createdAt'
+        ]) &&
+        data.type in ['deposit', 'withdrawal', 'task_bonus', 'regular_allowance'] &&
+        isIntBetween(data.amountCents, -10000000, 10000000) &&
+        isIntBetween(data.starsDelta, -10000, 10000) &&
+        isStringBetween(data.description, 1, 200) &&
+        isNullableId(data.taskId) &&
+        isNullableString(data.periodKey, 1, 20) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAllowanceGoal(data) {
+      return hasExactFields(data, [
+          'title', 'targetCents', 'emoji', 'completed',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.title, 1, 100) &&
+        isIntBetween(data.targetCents, 1, 100000000) &&
+        isStringBetween(data.emoji, 1, 16) &&
+        data.completed is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Complex Workflow Helpers (Invites, Batches, Task Transitions)
+    // ===============================================================
+
+    // Verifies that an invite-join member creation matches an active, unexpired
+    // invite whose usedCount is atomically incremented in the same batch.
+    function isValidInviteJoinMemberCreate(familyId, memberId) {
+      let data = request.resource.data;
+      let invP = invitePath(data.inviteCode);
+      return isAuthenticated() &&
+        memberId == request.auth.uid &&
+        data.uid == request.auth.uid &&
+        data.linkedUid == null &&
+        data.inviteCode is string &&
+        exists(familyPath(familyId)) &&
+        exists(invP) &&
+        get(invP).data.active == true &&
+        get(invP).data.familyId == familyId &&
+        get(invP).data.usedCount < get(invP).data.maxUses &&
+        request.time < get(invP).data.expiresAt &&
+        data.role == get(invP).data.role &&
+        existsAfter(invP) &&
+        getAfter(invP).data.usedCount == get(invP).data.usedCount + 1 &&
+        (
+          (get(invP).data.role == 'parent' && data.allowanceAccountId == null) ||
+          (get(invP).data.role == 'child' &&
+            data.allowanceAccountId == (
+              get(invP).data.targetMemberId != null
+                ? get(invP).data.targetMemberId
+                : request.auth.uid
+            ) &&
+            (
+              get(invP).data.targetMemberId == null ||
+              (
+                exists(memberPath(familyId, get(invP).data.targetMemberId)) &&
+                get(memberPath(familyId, get(invP).data.targetMemberId)).data.role == 'managed_child' &&
+                get(memberPath(familyId, get(invP).data.targetMemberId)).data.linkedUid == null &&
+                existsAfter(memberPath(familyId, get(invP).data.targetMemberId)) &&
+                getAfter(memberPath(familyId, get(invP).data.targetMemberId)).data.linkedUid == request.auth.uid
+              )
+            )
+          )
+        );
+    }
+
+    // Verifies child task status updates (strict field + workflow lockdown)
+    function isValidChildTaskUpdate(familyId) {
+      let prev = resource.data;
+      let next = request.resource.data;
+      let needsReview = prev.requiresApproval == true ||
+        prev.rewardCents > 0 ||
+        prev.rewardStars > 0;
+      return isFamilyChild(familyId) &&
+        (
+          prev.assigneeMemberId == null ||
+          prev.assigneeMemberId == request.auth.uid ||
+          prev.assigneeMemberId == myAllowanceAccountId(familyId)
+        ) &&
+        next.diff(prev).affectedKeys().hasOnly([
+          'status', 'completedBy', 'completedAt', 'updatedAt'
+        ]) &&
+        (
+          needsReview
+            ? (
+                (prev.status == 'open' &&
+                  next.status == 'pending_approval' &&
+                  next.completedBy == request.auth.uid &&
+                  next.completedAt is timestamp) ||
+                (prev.status == 'pending_approval' &&
+                  next.status == 'open' &&
+                  next.completedBy == null &&
+                  next.completedAt == null)
+              )
+            : (
+                (prev.status == 'open' &&
+                  next.status == 'done' &&
+                  next.completedBy == request.auth.uid &&
+                  next.completedAt is timestamp) ||
+                (prev.status == 'done' &&
+                  next.status == 'open' &&
+                  next.completedBy == null &&
+                  next.completedAt == null)
+              )
+        );
+    }
+
+    // ===============================================================
+    // 1. Users (Strict Owner-Only PII Protection)
+    // ===============================================================
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidUser(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 2. Invites (Exact-Code Get, Parent-Scoped List, Atomic Redemption)
+    // ===============================================================
+
+    match /invites/{code} {
+      // Any signed-in user may look up an invite by its exact secret code
+      allow get: if isAuthenticated();
+
+      // Only parents of the target family may list invites (requires where('familyId', '==', fid))
+      allow list: if isFamilyParent(resource.data.familyId);
+
+      allow create: if isFamilyParent(request.resource.data.familyId) &&
+        isValidInvite(request.resource.data, code) &&
+        request.resource.data.usedCount == 0 &&
+        request.resource.data.active == true &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.expiresAt > request.time &&
+        (
+          request.resource.data.targetMemberId == null ||
+          (
+            exists(memberPath(request.resource.data.familyId, request.resource.data.targetMemberId)) &&
+            get(memberPath(request.resource.data.familyId, request.resource.data.targetMemberId)).data.role == 'managed_child' &&
+            get(memberPath(request.resource.data.familyId, request.resource.data.targetMemberId)).data.linkedUid == null
+          )
+        );
+
+      allow update: if isValidInvite(request.resource.data, code) && (
+        // (a) Parent modifying invite settings
+        (
+          isFamilyParent(resource.data.familyId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'active', 'maxUses', 'expiresAt'
+          ])
+        ) ||
+        // (b) Signed-in user atomically redeeming invite in the same batch as member creation
+        (
+          isAuthenticated() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) &&
+          resource.data.active == true &&
+          resource.data.usedCount < resource.data.maxUses &&
+          request.time < resource.data.expiresAt &&
+          request.resource.data.usedCount == resource.data.usedCount + 1 &&
+          !exists(memberPath(resource.data.familyId, request.auth.uid)) &&
+          existsAfter(memberPath(resource.data.familyId, request.auth.uid)) &&
+          getAfter(memberPath(resource.data.familyId, request.auth.uid)).data.inviteCode == code &&
+          getAfter(memberPath(resource.data.familyId, request.auth.uid)).data.role == resource.data.role
+        )
+      );
+
+      allow delete: if isFamilyParent(resource.data.familyId);
+    }
+
+    // ===============================================================
+    // 3. Families & Multi-Tenant Subcollections
+    // ===============================================================
+
+    match /families/{familyId} {
+      allow get: if isFamilyMember(familyId);
+      allow list: if false;
+
+      // Batched with founder's parent member document creation
+      allow create: if isAuthenticated() &&
+        isValidFamily(request.resource.data) &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.currency == 'EUR' &&
+        existsAfter(memberPath(familyId, request.auth.uid)) &&
+        getAfter(memberPath(familyId, request.auth.uid)).data.role == 'parent';
+
+      allow update: if isFamilyParent(familyId) &&
+        isValidFamily(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdBy', 'createdAt', 'currency']);
+
+      allow delete: if isFamilyParent(familyId);
+
+      // -------------------------------------------------------------
+      // 4. Family Members
+      // -------------------------------------------------------------
+
+      match /members/{memberId} {
+        allow read: if isFamilyMember(familyId);
+
+        allow create: if isValidMember(request.resource.data, memberId) && (
+          // (a) New family founder (batched with families/{familyId} create)
+          (
+            isAuthenticated() &&
+            memberId == request.auth.uid &&
+            request.resource.data.role == 'parent' &&
+            request.resource.data.uid == request.auth.uid &&
+            request.resource.data.allowanceAccountId == null &&
+            request.resource.data.linkedUid == null &&
+            request.resource.data.inviteCode == null &&
+            !exists(familyPath(familyId)) &&
+            existsAfter(familyPath(familyId)) &&
+            getAfter(familyPath(familyId)).data.createdBy == request.auth.uid
+          ) ||
+          // (b) Parent adding a managed_child profile
+          (
+            isFamilyParent(familyId) &&
+            request.resource.data.role == 'managed_child' &&
+            request.resource.data.uid == null &&
+            request.resource.data.linkedUid == null &&
+            request.resource.data.allowanceAccountId == memberId &&
+            request.resource.data.inviteCode == null
+          ) ||
+          // (c) User joining via valid invite (batched with invites/{code} usedCount + 1)
+          isValidInviteJoinMemberCreate(familyId, memberId)
+        );
+
+        allow update: if isValidMember(request.resource.data, memberId) && (
+          // (a) Parent updating member profile/role
+          (
+            isFamilyParent(familyId) &&
+            areImmutableFieldsUnchanged(['uid', 'createdAt', 'inviteCode']) &&
+            (
+              (
+                resource.data.role == 'managed_child' &&
+                request.resource.data.role == 'managed_child' &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'displayName', 'color', 'avatarEmoji', 'linkedUid', 'updatedAt'
+                ])
+              ) ||
+              (
+                resource.data.role in ['parent', 'child'] &&
+                request.resource.data.role in ['parent', 'child'] &&
+                (memberId != request.auth.uid || request.resource.data.role == 'parent') &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'displayName', 'color', 'avatarEmoji', 'role', 'allowanceAccountId', 'updatedAt'
+                ])
+              )
+            )
+          ) ||
+          // (b) Member updating own non-privileged profile fields
+          (
+            isFamilyMember(familyId) &&
+            memberId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName', 'color', 'avatarEmoji', 'updatedAt'
+            ])
+          ) ||
+          // (c) Joining child claiming a managed_child doc in the same invite batch
+          (
+            isAuthenticated() &&
+            resource.data.role == 'managed_child' &&
+            resource.data.linkedUid == null &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'linkedUid', 'updatedAt'
+            ]) &&
+            request.resource.data.linkedUid == request.auth.uid &&
+            !exists(memberPath(familyId, request.auth.uid)) &&
+            existsAfter(memberPath(familyId, request.auth.uid)) &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.role == 'child' &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.allowanceAccountId == memberId &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.inviteCode is string
+          )
+        );
+
+        allow delete: if isFamilyParent(familyId) && memberId != request.auth.uid;
+      }
+
+      // -------------------------------------------------------------
+      // 5. Shopping Lists & 6. Shopping List Items
+      // -------------------------------------------------------------
+
+      match /shoppingLists/{listId} {
+        allow read: if isFamilyMember(familyId);
+
+        allow create: if isFamilyMember(familyId) &&
+          isValidShoppingList(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isFamilyMember(familyId) &&
+          isValidShoppingList(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+        allow delete: if isFamilyParent(familyId);
+
+        match /items/{itemId} {
+          allow read: if isFamilyMember(familyId);
+
+          allow create: if isFamilyMember(familyId) &&
+            existsAfter(/databases/$(database)/documents/families/$(familyId)/shoppingLists/$(listId)) &&
+            isValidShoppingItem(request.resource.data) &&
+            request.resource.data.addedBy == request.auth.uid;
+
+          allow update: if isFamilyMember(familyId) &&
+            isValidShoppingItem(request.resource.data) &&
+            areImmutableFieldsUnchanged(['addedBy', 'createdAt']);
+
+          allow delete: if isFamilyMember(familyId);
+        }
+      }
+
+      // -------------------------------------------------------------
+      // 7. Frequent Items
+      // -------------------------------------------------------------
+
+      match /frequentItems/{itemId} {
+        allow read: if isFamilyMember(familyId);
+
+        allow create: if isFamilyMember(familyId) &&
+          isValidFrequentItem(request.resource.data);
+
+        allow update: if isFamilyMember(familyId) &&
+          isValidFrequentItem(request.resource.data);
+
+        allow delete: if isFamilyMember(familyId);
+      }
+
+      // -------------------------------------------------------------
+      // 8. Tasks
+      // -------------------------------------------------------------
+
+      match /tasks/{taskId} {
+        allow read: if isFamilyMember(familyId);
+
+        allow create: if isValidTask(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid && (
+          isFamilyParent(familyId) ||
+          (
+            isFamilyChild(familyId) &&
+            request.resource.data.rewardCents == 0 &&
+            request.resource.data.rewardStars == 0 &&
+            request.resource.data.status == 'open' &&
+            request.resource.data.approvedBy == null &&
+            request.resource.data.completedBy == null &&
+            request.resource.data.completedAt == null
+          )
+        );
+
+        allow update: if isValidTask(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']) && (
+          isFamilyParent(familyId) ||
+          isValidChildTaskUpdate(familyId)
+        );
+
+        allow delete: if isFamilyParent(familyId) || (
+          isFamilyChild(familyId) &&
+          resource.data.createdBy == request.auth.uid &&
+          resource.data.rewardCents == 0 &&
+          resource.data.rewardStars == 0
+        );
+      }
+
+      // -------------------------------------------------------------
+      // 9. Family Pinboard Notes
+      // -------------------------------------------------------------
+
+      match /notes/{noteId} {
+        allow read: if isFamilyMember(familyId);
+
+        allow create: if isFamilyMember(familyId) &&
+          isValidNote(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isFamilyMember(familyId) &&
+          (isFamilyParent(familyId) || resource.data.createdBy == request.auth.uid) &&
+          isValidNote(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+        allow delete: if isFamilyMember(familyId) &&
+          (isFamilyParent(familyId) || resource.data.createdBy == request.auth.uid);
+      }
+
+      // -------------------------------------------------------------
+      // 10. Parents-Only Pinboard Notes
+      // -------------------------------------------------------------
+
+      match /parentNotes/{noteId} {
+        allow read: if isFamilyParent(familyId);
+
+        allow create: if isFamilyParent(familyId) &&
+          isValidNote(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isFamilyParent(familyId) &&
+          isValidNote(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+        allow delete: if isFamilyParent(familyId);
+      }
+
+      // -------------------------------------------------------------
+      // 11. Finance Transactions (Parents-Only)
+      // -------------------------------------------------------------
+
+      match /financeTransactions/{txId} {
+        allow read: if isFamilyParent(familyId);
+
+        allow create: if isFamilyParent(familyId) &&
+          isValidFinanceTransaction(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isFamilyParent(familyId) &&
+          isValidFinanceTransaction(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+        allow delete: if isFamilyParent(familyId);
+      }
+
+      // -------------------------------------------------------------
+      // 12. Finance Budgets (Parents-Only)
+      // -------------------------------------------------------------
+
+      match /financeBudgets/{monthKey} {
+        allow read: if isFamilyParent(familyId);
+
+        allow create: if isFamilyParent(familyId) &&
+          isValidFinanceBudget(request.resource.data, monthKey) &&
+          request.resource.data.updatedBy == request.auth.uid;
+
+        allow update: if isFamilyParent(familyId) &&
+          isValidFinanceBudget(request.resource.data, monthKey) &&
+          request.resource.data.updatedBy == request.auth.uid &&
+          areImmutableFieldsUnchanged(['monthKey']);
+
+        allow delete: if isFamilyParent(familyId);
+      }
+
+      // -------------------------------------------------------------
+      // 13. Finance Recurring Templates (Parents-Only)
+      // -------------------------------------------------------------
+
+      match /financeRecurring/{templateId} {
+        allow read: if isFamilyParent(familyId);
+
+        allow create: if isFamilyParent(familyId) &&
+          isValidFinanceRecurring(request.resource.data) &&
+          request.resource.data.createdBy == request.auth.uid;
+
+        allow update: if isFamilyParent(familyId) &&
+          isValidFinanceRecurring(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+        allow delete: if isFamilyParent(familyId);
+      }
+
+      // -------------------------------------------------------------
+      // 14. Allowance Accounts, Transactions & Goals
+      // -------------------------------------------------------------
+
+      match /allowanceAccounts/{accountId} {
+        // Parents can read/list all; children can only read/list where ownerUid == auth.uid
+        allow read: if isFamilyParent(familyId) || (
+          isFamilyChild(familyId) &&
+          resource.data.ownerUid == request.auth.uid
+        );
+
+        allow create: if isValidAllowanceAccount(request.resource.data, accountId) && (
+          // (a) Parent creating account for a managed_child or child
+          isFamilyParent(familyId) ||
+          // (b) Joining child initializing own zero-balance account in invite batch
+          (
+            isAuthenticated() &&
+            accountId == request.auth.uid &&
+            request.resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.balanceCents == 0 &&
+            request.resource.data.starsBalance == 0 &&
+            request.resource.data.regularAmountCents == 0 &&
+            request.resource.data.regularFrequency == 'none' &&
+            request.resource.data.lastRegularPeriodKey == null &&
+            !exists(memberPath(familyId, request.auth.uid)) &&
+            existsAfter(memberPath(familyId, request.auth.uid)) &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.role == 'child' &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.allowanceAccountId == accountId &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.inviteCode is string
+          )
+        );
+
+        allow update: if isValidAllowanceAccount(request.resource.data, accountId) &&
+          areImmutableFieldsUnchanged(['memberId', 'createdAt']) && (
+          // (a) Parent updating allowance balance / schedule / ownerUid
+          isFamilyParent(familyId) ||
+          // (b) Joining child claiming a managed_child's allowance account in invite batch
+          (
+            isAuthenticated() &&
+            resource.data.ownerUid == null &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'ownerUid', 'updatedAt'
+            ]) &&
+            request.resource.data.ownerUid == request.auth.uid &&
+            !exists(memberPath(familyId, request.auth.uid)) &&
+            existsAfter(memberPath(familyId, request.auth.uid)) &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.role == 'child' &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.allowanceAccountId == accountId &&
+            getAfter(memberPath(familyId, request.auth.uid)).data.inviteCode is string
+          )
+        );
+
+        allow delete: if isFamilyParent(familyId);
+
+        // 14a. Allowance Ledger Transactions (Immutable once written)
+        match /transactions/{txId} {
+          allow read: if isFamilyParent(familyId) || (
+            isFamilyChild(familyId) &&
+            isAllowanceAccountOwner(familyId, accountId)
+          );
+
+          allow create: if isFamilyParent(familyId) &&
+            existsAfter(allowanceAccountPath(familyId, accountId)) &&
+            isValidAllowanceTransaction(request.resource.data) &&
+            request.resource.data.createdBy == request.auth.uid;
+
+          allow update: if false;
+
+          allow delete: if isFamilyParent(familyId);
+        }
+
+        // 14b. Allowance Savings Goals
+        match /goals/{goalId} {
+          allow read: if isFamilyParent(familyId) || (
+            isFamilyChild(familyId) &&
+            isAllowanceAccountOwner(familyId, accountId)
+          );
+
+          allow create: if (
+              isFamilyParent(familyId) ||
+              (isFamilyChild(familyId) && isAllowanceAccountOwner(familyId, accountId))
+            ) &&
+            existsAfter(allowanceAccountPath(familyId, accountId)) &&
+            isValidAllowanceGoal(request.resource.data) &&
+            request.resource.data.createdBy == request.auth.uid;
+
+          allow update: if (
+              isFamilyParent(familyId) ||
+              (isFamilyChild(familyId) && isAllowanceAccountOwner(familyId, accountId))
+            ) &&
+            isValidAllowanceGoal(request.resource.data) &&
+            areImmutableFieldsUnchanged(['createdBy', 'createdAt']);
+
+          allow delete: if isFamilyParent(familyId) || (
+            isFamilyChild(familyId) &&
+            isAllowanceAccountOwner(familyId, accountId)
+          );
+        }
+      }
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
