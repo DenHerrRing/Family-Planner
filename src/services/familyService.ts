@@ -370,10 +370,8 @@ async function seedSampleFamilyData(
     updatedAt: serverTimestamp(),
   });
 
-  // Sample Finance entries, budget & recurring templates
+  // Sample Finance expenses, monthly budgets & recurring fixed costs
   const financeEntries = [
-    { type: 'income', amountCents: 385000, category: 'salary', note: 'Monatsgehalt', day: '01' },
-    { type: 'income', amountCents: 51000, category: 'child_benefit', note: 'Kindergeld (2 Kinder)', day: '05' },
     { type: 'expense', amountCents: 145000, category: 'housing', note: 'Warmmiete & Strom', day: '02' },
     { type: 'expense', amountCents: 18450, category: 'groceries', note: 'Wocheneinkauf Supermarkt', day: '06' },
     { type: 'expense', amountCents: 9200, category: 'kids', note: 'Schulbedarf & Sportverein', day: '09' },

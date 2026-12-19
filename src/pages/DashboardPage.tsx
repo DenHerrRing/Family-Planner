@@ -32,10 +32,12 @@ import {
   formatRelativeDueDate,
 } from '../lib/format';
 import { approveOrCompleteTaskByParent } from '../services/taskService';
+import { resolveBudgetEntries } from '../services/financeService';
 import { MemberAvatar } from '../components/ui/MemberAvatar';
 import type {
   AllowanceAccount,
   FamilyTask,
+  FinanceBudget,
   FinanceTransaction,
   PinboardNote,
   SavingsGoal,
@@ -51,6 +53,7 @@ export function DashboardPage() {
   const [openShoppingCount, setOpenShoppingCount] = useState(0);
   const [pinnedNotes, setPinnedNotes] = useState<PinboardNote[]>([]);
   const [monthTransactions, setMonthTransactions] = useState<FinanceTransaction[]>([]);
+  const [monthBudget, setMonthBudget] = useState<FinanceBudget | null>(null);
   const [childAccount, setChildAccount] = useState<AllowanceAccount | null>(null);
   const [childGoals, setChildGoals] = useState<SavingsGoal[]>([]);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -110,13 +113,14 @@ export function DashboardPage() {
     return unsub;
   }, [familyId, lists]);
 
-  // Parents: subscribe to current month's finance summary
+  // Parents: subscribe to current month's expenses and monthly budget
   useEffect(() => {
     if (!familyId || !isParent) {
       setMonthTransactions([]);
+      setMonthBudget(null);
       return;
     }
-    const unsub = onSnapshot(
+    const unsubTx = onSnapshot(
       query(
         collection(db, 'families', familyId, 'financeTransactions'),
         where('monthKey', '==', monthKey)
@@ -127,7 +131,16 @@ export function DashboardPage() {
         );
       }
     );
-    return unsub;
+    const unsubBudget = onSnapshot(
+      doc(db, 'families', familyId, 'financeBudgets', monthKey),
+      (snap) => {
+        setMonthBudget(snap.exists() ? (snap.data() as FinanceBudget) : null);
+      }
+    );
+    return () => {
+      unsubTx();
+      unsubBudget();
+    };
   }, [familyId, isParent, monthKey]);
 
   // Children: subscribe to own allowance account and goals
@@ -177,14 +190,16 @@ export function DashboardPage() {
   );
 
   const financeTotals = useMemo(() => {
-    let income = 0;
     let expense = 0;
     for (const tx of monthTransactions) {
-      if (tx.type === 'income') income += tx.amountCents;
-      else expense += tx.amountCents;
+      if (tx.type === 'expense') expense += tx.amountCents;
     }
-    return { income, expense, balance: income - expense };
-  }, [monthTransactions]);
+    const entries = resolveBudgetEntries(monthBudget) ?? [];
+    const totalBudget = entries.reduce((sum, e) => sum + (e.limitCents || 0), 0);
+    const remaining = totalBudget - expense;
+    const pct = totalBudget > 0 ? Math.round((expense / totalBudget) * 100) : 0;
+    return { totalBudget, expense, remaining, pct };
+  }, [monthTransactions, monthBudget]);
 
   const todayFormatted = new Intl.DateTimeFormat('de-DE', {
     weekday: 'long',
@@ -274,20 +289,38 @@ export function DashboardPage() {
           <Link to="/finanzen" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between text-muted">
               <span className="text-xs font-semibold uppercase tracking-wide">
-                {formatMonthLabel(monthKey)}
+                Budget {formatMonthLabel(monthKey)}
               </span>
               <Coins className="h-4 w-4 text-ocean" />
             </div>
-            <p
-              className={`tabular-nums mt-2 text-2xl font-bold ${
-                financeTotals.balance >= 0 ? 'text-sage' : 'text-berry'
-              }`}
-            >
-              {formatEuro(financeTotals.balance)}
-            </p>
-            <p className="tabular-nums mt-0.5 text-xs text-muted">
-              Ausgaben: {formatEuro(financeTotals.expense)}
-            </p>
+            {financeTotals.totalBudget > 0 ? (
+              <>
+                <p
+                  className={`tabular-nums mt-2 text-2xl font-bold ${
+                    financeTotals.remaining < 0
+                      ? 'text-berry'
+                      : financeTotals.pct >= 80
+                        ? 'text-honey'
+                        : 'text-sage'
+                  }`}
+                >
+                  {financeTotals.remaining < 0
+                    ? `−${formatEuro(Math.abs(financeTotals.remaining))}`
+                    : formatEuro(financeTotals.remaining)}
+                </p>
+                <p className="tabular-nums mt-0.5 text-xs text-muted">
+                  {financeTotals.remaining < 0 ? 'Über Budget · ' : 'Frei · '}
+                  {formatEuro(financeTotals.expense)} / {formatEuro(financeTotals.totalBudget)} ({financeTotals.pct} %)
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="tabular-nums mt-2 text-2xl font-bold text-ink">
+                  {formatEuro(financeTotals.expense)}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">Ausgaben · Monatsbudget festlegen</p>
+              </>
+            )}
           </Link>
         ) : (
           <Link to="/taschengeld" className="surface-card group p-4 transition-transform hover:-translate-y-0.5">

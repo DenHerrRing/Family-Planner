@@ -70,12 +70,13 @@ Dieses Dokument hält alle im Design-Interview (`/grill-me`) getroffenen Produkt
 - Sichtbarkeit: **Familie** (`notes`) vs. **Nur für Eltern** (`parentNotes`, strikt per Security Rules getrennt).
 - Reiner Text/Strukturdaten ohne Datei-Uploads.
 
-### 3.5 Haushaltsbuch & Taschengeld
-- **Haushaltsbuch (streng nur für Eltern):**
-  - Einnahmen & Ausgaben in Cent gespeichert, nach Monat (`YYYY-MM`) navigierbar.
-  - Monats-KPIs (Einnahmen, Ausgaben, Bilanz) und horizontales Kategorien-Balkendiagramm (Recharts).
-  - **Monatsbudgets pro Kategorie** mit Fortschrittsbalken und Farbindikator (Grün < 80 %, Honig 80–100 %, Rot > 100 %).
-  - **Fixkosten-Vorlagen** (z. B. Miete, Internet, Kindergeld) mit idempotenter 1-Klick-Übernahme pro Monat (deterministische Dokument-ID `rec_{templateId}_{monthKey}`).
+### 3.5 Haushaltsbuch (budgetgetrieben) & Taschengeld
+- **Haushaltsbuch (streng nur für Eltern — konsequent budgetgetrieben):**
+  - Fokus auf **Monatsbudgets definieren & Ausgaben dagegen tracken** (keine Einnahmenverwaltung): Man sieht sofort, ob man im Budget liegt oder darüber.
+  - Monats-KPIs (**Monatsbudget**, **Ausgaben**, **Noch verfügbar / Über Budget**) + Gesamtbudget-Fortschrittsbalken und Status-Karten je Budget (mit 1-Klick-„+ Ausgabe“ direkt auf das jeweilige Budget).
+  - **Monatsbudgets pro Monat (`YYYY-MM`):** Eigenständige Snapshots pro Monat — alle Budgets (inkl. Standard-Kategorien) sind pro Monat frei anleg-, bearbeit- und löschbar, ohne frühere Monate zu verändern; 1-Klick-Übernahme aus dem Vormonat.
+  - **Fixkosten-Vorlagen** (monatliche feste Ausgaben wie Miete, Kita, Internet) mit idempotenter 1-Klick-Übernahme pro Monat (`rec_{templateId}_{monthKey}`).
+  - Ausgaben-Diagramm (Recharts) & nach Budget filterbare Ausgabenliste.
 - **Taschengeld-Konten (pro Kind — Login-Kind & verwaltetes Kind):**
   - Kontostand (€) + Sterne-Zähler (⭐).
   - Unveränderlicher Buchungsverlauf (`deposit`, `withdrawal`, `task_bonus`, `regular_allowance`).
