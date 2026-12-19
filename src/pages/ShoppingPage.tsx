@@ -197,7 +197,7 @@ export function ShoppingPage() {
           type="button"
           id="shopping-new-list-btn"
           onClick={() => setNewListOpen(true)}
-          className="btn-secondary self-start sm:self-auto"
+          className="btn-secondary self-end sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           Neue Liste

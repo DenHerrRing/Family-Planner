@@ -177,7 +177,7 @@ export function FamilySettingsPage() {
           </p>
         </div>
 
-        <Link to="/neu?mode=add" className="btn-secondary self-start text-sm sm:self-auto">
+        <Link to="/neu?mode=add" className="btn-secondary self-end text-sm sm:self-auto">
           <Plus className="h-4 w-4" />
           Weitere Familie gründen / beitreten
         </Link>
@@ -185,15 +185,15 @@ export function FamilySettingsPage() {
 
       {/* Own Profile */}
       <form onSubmit={handleSaveProfile} className="surface-card space-y-4 p-5 sm:p-6">
-        <div className="flex items-center justify-between">
+        <div>
           <h2 className="text-base font-bold text-ink">Mein Profil</h2>
-          <button type="submit" className="btn-primary py-1.5 text-xs">
-            Speichern
-          </button>
+          <p className="text-xs text-muted">
+            Passe deinen Anzeigenamen, deine Farbe und dein Symbol an.
+          </p>
         </div>
 
         {profileSaved && (
-          <p className="rounded-xl bg-sage-soft px-3 py-2 text-xs font-semibold text-sage">
+          <p className="rounded-xl bg-sage-soft px-3.5 py-2 text-xs font-semibold text-sage">
             Dein Profil wurde aktualisiert.
           </p>
         )}
@@ -249,6 +249,12 @@ export function FamilySettingsPage() {
             </div>
           </div>
         </div>
+
+        <div className="flex justify-end border-t border-line pt-4">
+          <button type="submit" className="btn-primary text-sm">
+            Profil speichern
+          </button>
+        </div>
       </form>
 
       {/* Family Members */}
@@ -263,7 +269,7 @@ export function FamilySettingsPage() {
             </p>
           </div>
           {isParent && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 id="family-add-child-btn"
@@ -333,8 +339,8 @@ export function FamilySettingsPage() {
       {/* Parent-Only: Active Invites & Family Name */}
       {isParent && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="surface-card space-y-4 p-5">
-            <div className="flex items-center justify-between">
+          <section className="surface-card flex flex-col space-y-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Link2 className="h-5 w-5 text-accent" />
                 <h2 className="text-base font-bold text-ink">Einladungscodes</h2>
@@ -342,9 +348,10 @@ export function FamilySettingsPage() {
               <button
                 type="button"
                 onClick={() => setInviteModalOpen(true)}
-                className="btn-ghost text-xs text-accent"
+                className="btn-secondary shrink-0 py-1.5 text-xs"
               >
-                + Neuer Code
+                <Plus className="h-3.5 w-3.5" />
+                Neuer Code
               </button>
             </div>
 
@@ -372,7 +379,7 @@ export function FamilySettingsPage() {
                           {!usable && ' · Inaktiv'}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center justify-end gap-1">
                         {usable && (
                           <>
                             <button
@@ -408,7 +415,7 @@ export function FamilySettingsPage() {
             )}
           </section>
 
-          <form onSubmit={handleSaveFamilyName} className="surface-card space-y-4 p-5">
+          <form onSubmit={handleSaveFamilyName} className="surface-card flex flex-col space-y-4 p-5 sm:p-6">
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-sage" />
               <h2 className="text-base font-bold text-ink">Familieneinstellungen</h2>
@@ -427,11 +434,15 @@ export function FamilySettingsPage() {
               />
             </div>
             {famSaved && (
-              <p className="text-xs font-semibold text-sage">Familienname gespeichert.</p>
+              <p className="rounded-xl bg-sage-soft px-3.5 py-2 text-xs font-semibold text-sage">
+                Familienname gespeichert.
+              </p>
             )}
-            <button type="submit" className="btn-primary text-sm">
-              Namen aktualisieren
-            </button>
+            <div className="mt-auto flex justify-end border-t border-line pt-4">
+              <button type="submit" className="btn-primary text-sm">
+                Namen aktualisieren
+              </button>
+            </div>
           </form>
         </div>
       )}

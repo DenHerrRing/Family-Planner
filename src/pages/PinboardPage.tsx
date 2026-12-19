@@ -198,7 +198,7 @@ export function PinboardPage() {
           type="button"
           id="pinboard-new-btn"
           onClick={openCreateModal}
-          className="btn-primary self-start sm:self-auto"
+          className="btn-primary self-end sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           Neue Karte

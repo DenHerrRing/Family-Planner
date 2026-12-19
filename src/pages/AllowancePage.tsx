@@ -261,7 +261,7 @@ export function AllowancePage() {
         </div>
 
         {isParent && (
-          <Link to="/familie" className="btn-secondary self-start sm:self-auto">
+          <Link to="/familie" className="btn-secondary self-end sm:self-auto">
             <Plus className="h-4 w-4" />
             Kind hinzufügen
           </Link>
@@ -340,7 +340,7 @@ export function AllowancePage() {
                 type="button"
                 disabled={creditingRegular}
                 onClick={handleCreditRegular}
-                className="btn-primary shrink-0 py-1.5 text-xs"
+                className="btn-primary shrink-0 self-end py-1.5 text-xs sm:self-auto"
               >
                 {creditingRegular ? 'Wird gutgeschrieben…' : 'Jetzt gutschreiben'}
               </button>
@@ -374,7 +374,7 @@ export function AllowancePage() {
             </div>
 
             {isParent && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   id="allowance-deposit-btn"

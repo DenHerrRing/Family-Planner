@@ -14,7 +14,7 @@ description: Verbindliche Projektregeln für Family Planner (Firebase Spark-Plan
    - `ai/specs/02-firestore-data-model.md`
 4. **Rollen- & Mandantentrennung:** Kinder (`role == 'child'`) dürfen niemals `parentNotes`, `financeTransactions`, `financeBudgets`, `financeRecurring` oder fremde `allowanceAccounts` lesen oder Bonus-Aufgaben selbst auf `done` setzen.
 5. **Monatshistorie im Haushaltsbuch:** `financeBudgets/{YYYY-MM}` speichert je Monat einen unabhängigen Snapshot (`entries` + `limitsByCategory`); Bearbeiten oder Löschen in einem Monat darf niemals frühere Monate verändern.
-6. **Sprache & Währung:** Alle UI-Texte auf Deutsch (`de-DE`), Geldbeträge intern immer als Ganzzahl in Euro-Cent (`*Cents`).
+6. **Sprache, Währung & UI-Konsistenz:** Alle UI-Texte auf Deutsch (`de-DE`), Geldbeträge intern immer als Ganzzahl in Euro-Cent (`*Cents`). Primäre Aktions-, Seitenheader- und Formular-Speichern-Buttons sind immer **rechtsbündig** (`justify-end` / `self-end sm:self-auto`); Speichern-Buttons in Karten-Formularen stehen immer rechtsbündig am unteren Kartenende (`border-t border-line pt-4`).
 7. **Verifikation vor Push auf `main`:**
    - `npm run build`
    - `npm run lint`

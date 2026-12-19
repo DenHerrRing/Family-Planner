@@ -238,7 +238,7 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Link to="/einkauf" className="btn-secondary text-sm">
             <ShoppingCart className="h-4 w-4 text-accent" />
             Einkaufsliste
@@ -375,7 +375,7 @@ export function DashboardPage() {
                     type="button"
                     disabled={approvingId === task.id}
                     onClick={() => handleQuickApprove(task)}
-                    className="btn-primary py-1.5 text-xs"
+                    className="btn-primary self-end py-1.5 text-xs sm:self-auto"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     {approvingId === task.id ? 'Wird verbucht…' : 'Freigeben & gutschreiben'}

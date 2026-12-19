@@ -34,6 +34,7 @@ Lies vor größeren Änderungen die Spezifikationen in:
 
 - Deutsche Texte (`de-DE`), Euro-Formatierung über `src/lib/format.ts` (`tabular-nums`).
 - Design-Tokens aus `src/index.css` für Hell- und Dunkelmodus nutzen.
+- Aktions-, Header- und Formular-Speichern-Buttons immer rechtsbündig ausrichten (`justify-end` / `self-end sm:self-auto`); Speichern-Buttons in Karten-Formularen am unteren Kartenende (`border-t border-line pt-4`).
 - Modals ausschließlich über `src/components/ui/Modal.tsx` (React Portal mit Viewport-Safe-Area-Padding).
 
 ## 5. Pflicht-Verifikation vor jedem Commit

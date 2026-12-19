@@ -189,7 +189,7 @@ export function TasksPage() {
             resetForm();
             setModalOpen(true);
           }}
-          className="btn-primary self-start sm:self-auto"
+          className="btn-primary self-end sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           Neue Aufgabe
@@ -338,7 +338,7 @@ export function TasksPage() {
                 </div>
 
                 {/* Task Actions */}
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                   {task.status === 'open' && isParent && (
                     <button
                       type="button"

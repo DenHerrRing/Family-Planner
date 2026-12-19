@@ -532,7 +532,7 @@ export function FinancesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="inline-flex items-center rounded-xl border border-line bg-surface p-1">
             <button
               type="button"
@@ -593,7 +593,7 @@ export function FinancesPage() {
             type="button"
             disabled={applyingRecurring}
             onClick={handleApplyDueRecurring}
-            className="btn-primary shrink-0 py-1.5 text-xs"
+            className="btn-primary shrink-0 self-end py-1.5 text-xs sm:self-auto"
           >
             {applyingRecurring ? 'Wird verbucht…' : 'Jetzt übernehmen'}
           </button>
@@ -742,7 +742,7 @@ export function FinancesPage() {
               <button
                 type="button"
                 onClick={() => setTab('budgets')}
-                className="btn-ghost self-start text-xs text-accent sm:self-auto"
+                className="btn-secondary self-end py-1.5 text-xs sm:self-auto"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Budgets anpassen
@@ -1024,7 +1024,7 @@ export function FinancesPage() {
                 type="button"
                 disabled={budgetSaving}
                 onClick={handleCopyFromPreviousMonth}
-                className="btn-secondary shrink-0 py-1.5 text-xs"
+                className="btn-secondary shrink-0 self-end py-1.5 text-xs sm:self-auto"
               >
                 <Copy className="h-3.5 w-3.5" />
                 Aus {formatMonthLabel(prevMonthKey)} übernehmen
@@ -1093,7 +1093,7 @@ export function FinancesPage() {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         <label htmlFor={`budget-${entry.id}`} className="text-xs text-muted">
                           Limit (€):
                         </label>
@@ -1166,7 +1166,7 @@ export function FinancesPage() {
                 setRecCategory(expenseCategoryOptions[0]?.id ?? 'housing');
                 setRecModalOpen(true);
               }}
-              className="btn-primary self-start text-sm sm:self-auto"
+              className="btn-primary self-end text-sm sm:self-auto"
             >
               <Plus className="h-4 w-4" />
               Neue Fixkosten
@@ -1199,7 +1199,7 @@ export function FinancesPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-end gap-3">
                       <span className="tabular-nums text-sm font-bold text-ink">
                         −{formatEuro(tpl.amountCents)}
                       </span>
