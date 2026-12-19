@@ -4,6 +4,7 @@ Dieses Repository enthält **Family Planner**, eine digitale Familien-Webapp (PW
 
 ## Einstiegspunkte
 
+- **Antigravity-Konfiguration:** [`.antigravity/`](.antigravity/README.md) — enthält die Workspace-Regeln ([`.antigravity/rules/family-planner.md`](.antigravity/rules/family-planner.md)) und den Projekt-Skill ([`.antigravity/skills/firebase-family-planner/SKILL.md`](.antigravity/skills/firebase-family-planner/SKILL.md)), automatisch registriert über [`.agents/skills.json`](.agents/skills.json).
 - **Projekt-Kontext & Handoff:** [`ai/README.md`](ai/README.md)
 - **Abgestimmte Spezifikationen:**
   - [`ai/specs/01-product-spec.md`](ai/specs/01-product-spec.md) — Produktumfang, Rollenmodell, Design-Entscheidungen & Roadmap
