@@ -707,7 +707,7 @@ export function FinancesPage() {
       {/* TAB 2: Monthly Budgets (Per-Month Independent Snapshots) */}
       {tab === 'budgets' && (
         <form onSubmit={handleSaveBudgetLimits} className="surface-card space-y-5 p-5 sm:p-6">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-bold text-ink">
                 Monatsbudgets für {formatMonthLabel(monthKey)}
@@ -717,7 +717,7 @@ export function FinancesPage() {
                 verändert andere Monate nicht.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 justify-end">
               <button
                 type="button"
                 id="budget-add-entry-btn"
@@ -727,9 +727,6 @@ export function FinancesPage() {
               >
                 <Plus className="h-4 w-4" />
                 Neues Budget
-              </button>
-              <button type="submit" disabled={budgetSaving} className="btn-primary text-sm">
-                {budgetSaving ? 'Speichere…' : 'Limits speichern'}
               </button>
             </div>
           </div>
@@ -860,6 +857,12 @@ export function FinancesPage() {
                   </div>
                 );
               })}
+
+              <div className="flex justify-end border-t border-line pt-4">
+                <button type="submit" disabled={budgetSaving} className="btn-primary text-sm">
+                  {budgetSaving ? 'Speichere…' : 'Limits speichern'}
+                </button>
+              </div>
             </div>
           )}
         </form>
