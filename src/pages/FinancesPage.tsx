@@ -877,6 +877,7 @@ export function FinancesPage() {
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
                       formatter={(val, name) => [
                         formatEuro(Math.round(Number(val) * 100)),
                         name === 'budget' ? 'Monatsbudget' : 'Ausgaben',
@@ -886,6 +887,16 @@ export function FinancesPage() {
                         border: '1px solid var(--border-subtle)',
                         borderRadius: '12px',
                         fontSize: '13px',
+                        color: 'var(--text-primary)',
+                        boxShadow: 'var(--shadow-float)',
+                      }}
+                      labelStyle={{
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
+                        marginBottom: '2px',
+                      }}
+                      itemStyle={{
+                        color: 'var(--text-muted)',
                       }}
                     />
                     <Bar dataKey="ausgaben" radius={[0, 8, 8, 0]} barSize={22}>
