@@ -10,10 +10,33 @@ import {
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { clampDayInMonth } from '../lib/format';
+import { EXPENSE_CATEGORIES } from '../lib/constants';
 import type {
+  BudgetEntry,
+  FinanceBudget,
   FinanceRecurringTemplate,
   FinanceTransactionType,
 } from '../types/models';
+
+export function buildDefaultBudgetEntries(
+  limitsByCategory?: Record<string, number>
+): BudgetEntry[] {
+  return EXPENSE_CATEGORIES.map((cat) => ({
+    id: cat.id,
+    label: cat.label,
+    emoji: cat.emoji,
+    color: cat.color,
+    limitCents: Math.max(0, Math.round(limitsByCategory?.[cat.id] ?? 0)),
+  }));
+}
+
+export function resolveBudgetEntries(budget: FinanceBudget | null): BudgetEntry[] | null {
+  if (!budget) return null;
+  if (Array.isArray(budget.entries)) {
+    return budget.entries;
+  }
+  return buildDefaultBudgetEntries(budget.limitsByCategory);
+}
 
 export async function createFinanceTransaction(
   familyId: string,
@@ -51,18 +74,28 @@ export async function deleteFinanceTransaction(familyId: string, txId: string): 
 export async function saveMonthlyBudget(
   familyId: string,
   monthKey: string,
-  limitsByCategory: Record<string, number>,
+  entries: BudgetEntry[],
   updatedBy: string
 ): Promise<void> {
-  const sanitized: Record<string, number> = {};
-  for (const [k, v] of Object.entries(limitsByCategory)) {
-    if (Number.isFinite(v) && v > 0) {
-      sanitized[k] = Math.round(v);
+  const cleanEntries: BudgetEntry[] = entries.slice(0, 30).map((entry) => ({
+    id: entry.id.trim().slice(0, 50),
+    label: entry.label.trim().slice(0, 60),
+    emoji: (entry.emoji.trim() || '🧾').slice(0, 16),
+    color: (entry.color.trim() || '#2F7D5B').slice(0, 30),
+    limitCents: Math.max(0, Math.min(100000000, Math.round(entry.limitCents || 0))),
+  }));
+
+  const limitsByCategory: Record<string, number> = {};
+  for (const entry of cleanEntries) {
+    if (entry.limitCents > 0) {
+      limitsByCategory[entry.id] = entry.limitCents;
     }
   }
+
   await setDoc(doc(db, 'families', familyId, 'financeBudgets', monthKey), {
     monthKey,
-    limitsByCategory: sanitized,
+    limitsByCategory,
+    entries: cleanEntries,
     updatedBy,
     updatedAt: serverTimestamp(),
   });

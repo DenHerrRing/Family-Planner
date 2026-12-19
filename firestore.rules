@@ -135,6 +135,9 @@ rules_version = '2';
 //    Fields (all required):
 //      - monthKey: string (== monthKey, 7..7, YYYY-MM, immutable)
 //      - limitsByCategory: map (size <= 30)
+//      - entries: list of maps (size <= 30; each with exact fields:
+//          id: string 1..50, label: string 1..60, emoji: string 1..16,
+//          color: string 1..30, limitCents: int 0..100000000)
 //      - updatedBy: string (1..128, == auth.uid on write)
 //      - updatedAt: timestamp
 //
@@ -514,14 +517,61 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidBudgetEntry(e, ks) {
+      return e is map &&
+        e.keys().toSet() == ks &&
+        e.id is string && e.id.size() >= 1 && e.id.size() <= 50 &&
+        e.label is string && e.label.size() >= 1 && e.label.size() <= 60 &&
+        e.emoji is string && e.emoji.size() >= 1 && e.emoji.size() <= 16 &&
+        e.color is string && e.color.size() >= 1 && e.color.size() <= 30 &&
+        e.limitCents is int && e.limitCents >= 0 && e.limitCents <= 100000000;
+    }
+
+    function isValidBudgetEntryList(lst) {
+      let n = lst is list ? lst.size() : -1;
+      let ks = ['id', 'label', 'emoji', 'color', 'limitCents'].toSet();
+      return n >= 0 && n <= 30 &&
+        (n < 1 || isValidBudgetEntry(lst[0], ks)) &&
+        (n < 2 || isValidBudgetEntry(lst[n - 1], ks)) &&
+        (n < 3 || lst[1].keys().toSet() == ks) &&
+        (n < 4 || lst[2].keys().toSet() == ks) &&
+        (n < 5 || lst[3].keys().toSet() == ks) &&
+        (n < 6 || lst[4].keys().toSet() == ks) &&
+        (n < 7 || lst[5].keys().toSet() == ks) &&
+        (n < 8 || lst[6].keys().toSet() == ks) &&
+        (n < 9 || lst[7].keys().toSet() == ks) &&
+        (n < 10 || lst[8].keys().toSet() == ks) &&
+        (n < 11 || lst[9].keys().toSet() == ks) &&
+        (n < 12 || lst[10].keys().toSet() == ks) &&
+        (n < 13 || lst[11].keys().toSet() == ks) &&
+        (n < 14 || lst[12].keys().toSet() == ks) &&
+        (n < 15 || lst[13].keys().toSet() == ks) &&
+        (n < 16 || lst[14].keys().toSet() == ks) &&
+        (n < 17 || lst[15].keys().toSet() == ks) &&
+        (n < 18 || lst[16].keys().toSet() == ks) &&
+        (n < 19 || lst[17].keys().toSet() == ks) &&
+        (n < 20 || lst[18].keys().toSet() == ks) &&
+        (n < 21 || lst[19].keys().toSet() == ks) &&
+        (n < 22 || lst[20].keys().toSet() == ks) &&
+        (n < 23 || lst[21].keys().toSet() == ks) &&
+        (n < 24 || lst[22].keys().toSet() == ks) &&
+        (n < 25 || lst[23].keys().toSet() == ks) &&
+        (n < 26 || lst[24].keys().toSet() == ks) &&
+        (n < 27 || lst[25].keys().toSet() == ks) &&
+        (n < 28 || lst[26].keys().toSet() == ks) &&
+        (n < 29 || lst[27].keys().toSet() == ks) &&
+        (n < 30 || lst[28].keys().toSet() == ks);
+    }
+
     function isValidFinanceBudget(data, monthKey) {
       return hasExactFields(data, [
-          'monthKey', 'limitsByCategory', 'updatedBy', 'updatedAt'
+          'monthKey', 'limitsByCategory', 'entries', 'updatedBy', 'updatedAt'
         ]) &&
         isValidMonthKey(data.monthKey) &&
         data.monthKey == monthKey &&
         data.limitsByCategory is map &&
         data.limitsByCategory.size() <= 30 &&
+        isValidBudgetEntryList(data.entries) &&
         isValidId(data.updatedBy) &&
         data.updatedAt is timestamp;
     }

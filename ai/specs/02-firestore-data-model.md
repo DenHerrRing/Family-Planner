@@ -21,7 +21,7 @@ Dieses Dokument beschreibt das verbindliche Schema in Cloud Firestore und die Si
 | `families/{familyId}/notes/{noteId}` | `parent` & `child` | `create`: alle; `update`/`delete`: `parent` oder Autor (`createdBy`) | Allgemeine Familien-Pinnwand |
 | `families/{familyId}/parentNotes/{noteId}` | **Nur `parent`** | **Nur `parent`** | Strikte Trennung verhindert Query-Leaks an Kinder |
 | `families/{familyId}/financeTransactions/{txId}` | **Nur `parent`** | **Nur `parent`** | `amountCents` int `1..100000000`, `monthKey` = `YYYY-MM` |
-| `families/{familyId}/financeBudgets/{monthKey}` | **Nur `parent`** | **Nur `parent`** | Dokument-ID == `monthKey` (`YYYY-MM`) |
+| `families/{familyId}/financeBudgets/{monthKey}` | **Nur `parent`** | **Nur `parent`** | Dokument-ID == `monthKey` (`YYYY-MM`); speichert eigenständigen Monats-Snapshot `entries` (inkl. editier-/löschbarer Standard- & eigener Kategorien) + `limitsByCategory` |
 | `families/{familyId}/financeRecurring/{templateId}` | **Nur `parent`** | **Nur `parent`** | `dayOfMonth` `1..31`, `lastAppliedMonth` (`YYYY-MM` oder `null`) |
 | `families/{familyId}/allowanceAccounts/{accountId}` | `parent`: alle; `child`: nur `ownerUid == auth.uid` | `parent`: voll; `child`: nur Initialisierung/Claim im Invite-Batch | Finanzdaten bewusst getrennt von `members/{memberId}`, damit Geschwister keine fremden Stände sehen |
 | `.../allowanceAccounts/{accountId}/transactions/{txId}` | `parent` oder Kontoinhaber (`child`) | `create`/`delete`: **nur `parent`**; **`update: false`** | Unveränderliches Buchungsjournal (Ledger) |

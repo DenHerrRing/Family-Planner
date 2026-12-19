@@ -326,4 +326,61 @@ describe('Family Planner Firestore Security Rules', () => {
     });
     await assertSucceeds(goodBatch.commit());
   });
+
+  it('allows parents to edit/delete monthly budget entries independently per month and blocks children', async () => {
+    await seedFamily();
+    const now = Timestamp.now();
+    const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+
+    const novEntries = [
+      { id: 'groceries', label: 'Lebensmittel', emoji: '🛒', color: '#2F7D5B', limitCents: 50000 },
+      { id: 'mobility', label: 'Mobilität & Auto', emoji: '🚗', color: '#2E6F8E', limitCents: 20000 },
+    ];
+    const decEntries = [
+      { id: 'groceries', label: 'Supermarkt & Markt', emoji: '🥕', color: '#2F7D5B', limitCents: 65000 },
+      { id: 'bud_xmas', label: 'Weihnachtsgeschenke', emoji: '🎁', color: '#D96B43', limitCents: 30000 },
+    ];
+
+    await assertSucceeds(
+      setDoc(doc(parentDb, 'families', FAMILY_ID, 'financeBudgets', '2026-11'), {
+        monthKey: '2026-11',
+        limitsByCategory: { groceries: 50000, mobility: 20000 },
+        entries: novEntries,
+        updatedBy: PARENT_UID,
+        updatedAt: now,
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(parentDb, 'families', FAMILY_ID, 'financeBudgets', '2026-12'), {
+        monthKey: '2026-12',
+        limitsByCategory: { groceries: 65000, bud_xmas: 30000 },
+        entries: decEntries,
+        updatedBy: PARENT_UID,
+        updatedAt: now,
+      })
+    );
+
+    // November snapshot remains untouched with original standard categories
+    const novSnap = await assertSucceeds(
+      getDoc(doc(parentDb, 'families', FAMILY_ID, 'financeBudgets', '2026-11'))
+    );
+    const novData = novSnap.data() as { entries: Array<{ id: string; label: string }> };
+    if (novData.entries.length !== 2 || novData.entries[1].id !== 'mobility') {
+      throw new Error('November budget snapshot was unexpectedly modified');
+    }
+
+    // Children cannot read or modify monthly budgets
+    await assertFails(getDoc(doc(childDb, 'families', FAMILY_ID, 'financeBudgets', '2026-12')));
+    await assertFails(
+      setDoc(doc(childDb, 'families', FAMILY_ID, 'financeBudgets', '2026-12'), {
+        monthKey: '2026-12',
+        limitsByCategory: {},
+        entries: [],
+        updatedBy: CHILD_UID,
+        updatedAt: now,
+      })
+    );
+  });
 });

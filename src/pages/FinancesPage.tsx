@@ -7,8 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Coins,
+  Copy,
+  Pencil,
   Plus,
   Repeat,
+  RotateCcw,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
@@ -35,6 +38,7 @@ import { useFamily } from '../contexts/FamilyContext';
 import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
+  MEMBER_COLORS,
   getCategoryMeta,
 } from '../lib/constants';
 import {
@@ -42,22 +46,26 @@ import {
   formatEuro,
   formatGermanDate,
   formatMonthLabel,
+  generateInviteCode,
   parseEuroToCents,
   shiftMonthKey,
   todayIsoDate,
 } from '../lib/format';
 import {
   applyDueRecurringTemplates,
+  buildDefaultBudgetEntries,
   createFinanceTransaction,
   createRecurringTemplate,
   deleteFinanceTransaction,
   deleteRecurringTemplate,
+  resolveBudgetEntries,
   saveMonthlyBudget,
   toggleRecurringTemplate,
 } from '../services/financeService';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Modal } from '../components/ui/Modal';
 import type {
+  BudgetEntry,
   FinanceBudget,
   FinanceRecurringTemplate,
   FinanceTransaction,
@@ -65,6 +73,11 @@ import type {
 } from '../types/models';
 
 type FinanceTab = 'overview' | 'budgets' | 'recurring';
+
+const BUDGET_EMOJIS = [
+  '🛒', '🏠', '🚗', '🎒', '🎡', '🩺', '📺', '🧾',
+  '🎁', '✈️', '🐾', '☕', '🍽️', '👕', '🪴', '⚡',
+] as const;
 
 export function FinancesPage() {
   const { user } = useAuth();
@@ -74,6 +87,7 @@ export function FinancesPage() {
   const [tab, setTab] = useState<FinanceTab>('overview');
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
   const [budget, setBudget] = useState<FinanceBudget | null>(null);
+  const [prevBudget, setPrevBudget] = useState<FinanceBudget | null>(null);
   const [recurring, setRecurring] = useState<FinanceRecurringTemplate[]>([]);
   const [applyingRecurring, setApplyingRecurring] = useState(false);
 
@@ -86,10 +100,16 @@ export function FinancesPage() {
   const [txNote, setTxNote] = useState('');
   const [txSaving, setTxSaving] = useState(false);
 
-  // Budget form state
+  // Budget inline draft + add/edit modal state
   const [budgetDraft, setBudgetDraft] = useState<Record<string, string>>({});
   const [budgetSaving, setBudgetSaving] = useState(false);
-  const [budgetSavedMsg, setBudgetSavedMsg] = useState(false);
+  const [budgetNotice, setBudgetNotice] = useState<string | null>(null);
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<BudgetEntry | null>(null);
+  const [entryLabel, setEntryLabel] = useState('');
+  const [entryEmoji, setEntryEmoji] = useState<string>('🛒');
+  const [entryColor, setEntryColor] = useState<string>('#2F7D5B');
+  const [entryLimit, setEntryLimit] = useState('');
 
   // Recurring template modal
   const [recModalOpen, setRecModalOpen] = useState(false);
@@ -98,6 +118,8 @@ export function FinancesPage() {
   const [recAmount, setRecAmount] = useState('');
   const [recCategory, setRecCategory] = useState<string>('housing');
   const [recDay, setRecDay] = useState('1');
+
+  const prevMonthKey = useMemo(() => shiftMonthKey(monthKey, -1), [monthKey]);
 
   useEffect(() => {
     if (!familyId || !isParent) return;
@@ -118,21 +140,22 @@ export function FinancesPage() {
     const unsubBudget = onSnapshot(
       doc(db, 'families', familyId, 'financeBudgets', monthKey),
       (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as FinanceBudget;
-          setBudget(data);
-          const draft: Record<string, string> = {};
-          for (const cat of EXPENSE_CATEGORIES) {
-            const cents = data.limitsByCategory?.[cat.id];
-            draft[cat.id] = cents ? (cents / 100).toFixed(2).replace('.', ',') : '';
-          }
-          setBudgetDraft(draft);
-        } else {
-          setBudget(null);
-          const emptyDraft: Record<string, string> = {};
-          for (const cat of EXPENSE_CATEGORIES) emptyDraft[cat.id] = '';
-          setBudgetDraft(emptyDraft);
+        const data = snap.exists() ? (snap.data() as FinanceBudget) : null;
+        setBudget(data);
+        const resolved = resolveBudgetEntries(data) ?? buildDefaultBudgetEntries();
+        const draft: Record<string, string> = {};
+        for (const entry of resolved) {
+          draft[entry.id] =
+            entry.limitCents > 0 ? (entry.limitCents / 100).toFixed(2).replace('.', ',') : '';
         }
+        setBudgetDraft(draft);
+      }
+    );
+
+    const unsubPrevBudget = onSnapshot(
+      doc(db, 'families', familyId, 'financeBudgets', prevMonthKey),
+      (snap) => {
+        setPrevBudget(snap.exists() ? (snap.data() as FinanceBudget) : null);
       }
     );
 
@@ -151,9 +174,38 @@ export function FinancesPage() {
     return () => {
       unsubTx();
       unsubBudget();
+      unsubPrevBudget();
       unsubRec();
     };
-  }, [familyId, isParent, monthKey]);
+  }, [familyId, isParent, monthKey, prevMonthKey]);
+
+  // Saved snapshot entries for this month (null means no snapshot saved yet for this month)
+  const savedEntries = useMemo(() => resolveBudgetEntries(budget), [budget]);
+  const prevSavedEntries = useMemo(() => resolveBudgetEntries(prevBudget), [prevBudget]);
+
+  // Entries shown in the UI: if this month has a saved snapshot (even empty after deleting all),
+  // use it strictly; otherwise show default categories as an editable starting point for this month.
+  const displayEntries = useMemo(
+    () => (savedEntries !== null ? savedEntries : buildDefaultBudgetEntries()),
+    [savedEntries]
+  );
+
+  // Month-scoped category lookup so renamed/custom budgets show up in charts & transactions for that month only
+  const resolveCategoryDisplay = useMemo(() => {
+    const map = new Map(displayEntries.map((e) => [e.id, e]));
+    return (categoryId: string) => {
+      const custom = map.get(categoryId);
+      if (custom) {
+        return {
+          id: custom.id,
+          label: custom.label,
+          color: custom.color,
+          emoji: custom.emoji,
+        };
+      }
+      return getCategoryMeta(categoryId);
+    };
+  }, [displayEntries]);
 
   const summary = useMemo(() => {
     let income = 0;
@@ -171,7 +223,7 @@ export function FinancesPage() {
 
     const chartData = Array.from(byCategory.entries())
       .map(([catId, cents]) => {
-        const meta = getCategoryMeta(catId);
+        const meta = resolveCategoryDisplay(catId);
         return {
           id: catId,
           name: meta.label,
@@ -184,7 +236,7 @@ export function FinancesPage() {
       .sort((a, b) => b.cents - a.cents);
 
     return { income, expense, balance: income - expense, byCategory, chartData };
-  }, [transactions]);
+  }, [transactions, resolveCategoryDisplay]);
 
   const dueRecurring = useMemo(
     () => recurring.filter((r) => r.active && r.lastAppliedMonth !== monthKey),
@@ -195,6 +247,18 @@ export function FinancesPage() {
   if (!isParent) {
     return <Navigate to="/taschengeld" replace />;
   }
+
+  const persistMonthEntries = async (nextEntries: BudgetEntry[], message: string) => {
+    if (!familyId || !user) return;
+    setBudgetSaving(true);
+    setBudgetNotice(null);
+    try {
+      await saveMonthlyBudget(familyId, monthKey, nextEntries, user.uid);
+      setBudgetNotice(message);
+    } finally {
+      setBudgetSaving(false);
+    }
+  };
 
   const handleAddTransaction = async (e: FormEvent) => {
     e.preventDefault();
@@ -221,22 +285,127 @@ export function FinancesPage() {
     }
   };
 
-  const handleSaveBudgets = async (e: FormEvent) => {
+  const handleSaveBudgetLimits = async (e: FormEvent) => {
     e.preventDefault();
-    if (!familyId || !user) return;
-    setBudgetSaving(true);
-    setBudgetSavedMsg(false);
-    try {
-      const limits: Record<string, number> = {};
-      for (const [k, raw] of Object.entries(budgetDraft)) {
-        const cents = parseEuroToCents(raw);
-        if (cents > 0) limits[k] = cents;
-      }
-      await saveMonthlyBudget(familyId, monthKey, limits, user.uid);
-      setBudgetSavedMsg(true);
-    } finally {
-      setBudgetSaving(false);
+    const updated: BudgetEntry[] = displayEntries.map((entry) => ({
+      ...entry,
+      limitCents: parseEuroToCents(budgetDraft[entry.id] ?? ''),
+    }));
+    await persistMonthEntries(
+      updated,
+      `Monatsbudgets für ${formatMonthLabel(monthKey)} gespeichert.`
+    );
+  };
+
+  const openCreateBudgetModal = () => {
+    setEditingEntry(null);
+    setEntryLabel('');
+    setEntryEmoji('🎁');
+    setEntryColor('#D96B43');
+    setEntryLimit('');
+    setBudgetModalOpen(true);
+  };
+
+  const openEditBudgetModal = (entry: BudgetEntry) => {
+    setEditingEntry(entry);
+    setEntryLabel(entry.label);
+    setEntryEmoji(entry.emoji);
+    setEntryColor(entry.color);
+    const currentDraft = budgetDraft[entry.id];
+    setEntryLimit(
+      currentDraft !== undefined
+        ? currentDraft
+        : entry.limitCents > 0
+          ? (entry.limitCents / 100).toFixed(2).replace('.', ',')
+          : ''
+    );
+    setBudgetModalOpen(true);
+  };
+
+  const handleSaveBudgetEntryModal = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanLabel = entryLabel.trim();
+    if (!cleanLabel) return;
+    const limitCents = parseEuroToCents(entryLimit);
+
+    // Preserve any unsaved inline limit edits on sibling entries
+    const syncedBase = displayEntries.map((item) => ({
+      ...item,
+      limitCents:
+        budgetDraft[item.id] !== undefined
+          ? parseEuroToCents(budgetDraft[item.id])
+          : item.limitCents,
+    }));
+
+    let nextEntries: BudgetEntry[];
+    if (editingEntry) {
+      nextEntries = syncedBase.map((item) =>
+        item.id === editingEntry.id
+          ? {
+              ...item,
+              label: cleanLabel,
+              emoji: entryEmoji,
+              color: entryColor,
+              limitCents,
+            }
+          : item
+      );
+    } else {
+      const newEntry: BudgetEntry = {
+        id: `bud_${generateInviteCode(6).toLowerCase()}`,
+        label: cleanLabel,
+        emoji: entryEmoji,
+        color: entryColor,
+        limitCents,
+      };
+      nextEntries = [...syncedBase, newEntry];
     }
+
+    setBudgetModalOpen(false);
+    await persistMonthEntries(
+      nextEntries,
+      editingEntry
+        ? `„${cleanLabel}“ wurde nur für ${formatMonthLabel(monthKey)} aktualisiert.`
+        : `„${cleanLabel}“ wurde für ${formatMonthLabel(monthKey)} angelegt.`
+    );
+  };
+
+  const handleDeleteBudgetEntry = async (entry: BudgetEntry) => {
+    if (
+      !window.confirm(
+        `Budget „${entry.label}“ nur für ${formatMonthLabel(monthKey)} löschen? Andere Monate bleiben unverändert.`
+      )
+    ) {
+      return;
+    }
+    const nextEntries = displayEntries
+      .filter((item) => item.id !== entry.id)
+      .map((item) => ({
+        ...item,
+        limitCents:
+          budgetDraft[item.id] !== undefined
+            ? parseEuroToCents(budgetDraft[item.id])
+            : item.limitCents,
+      }));
+    await persistMonthEntries(
+      nextEntries,
+      `„${entry.label}“ wurde aus ${formatMonthLabel(monthKey)} entfernt.`
+    );
+  };
+
+  const handleCopyFromPreviousMonth = async () => {
+    if (!prevSavedEntries) return;
+    await persistMonthEntries(
+      prevSavedEntries.map((item) => ({ ...item })),
+      `Budgets aus ${formatMonthLabel(prevMonthKey)} als eigene Kopie für ${formatMonthLabel(monthKey)} übernommen.`
+    );
+  };
+
+  const handleRestoreDefaults = async () => {
+    await persistMonthEntries(
+      buildDefaultBudgetEntries(),
+      `Standard-Kategorien für ${formatMonthLabel(monthKey)} wiederhergestellt.`
+    );
   };
 
   const handleAddRecurring = async (e: FormEvent) => {
@@ -267,7 +436,12 @@ export function FinancesPage() {
     }
   };
 
-  const activeCategoryList = txType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const expenseCategoryOptions =
+    displayEntries.length > 0
+      ? displayEntries.map((e) => ({ id: e.id, label: e.label, emoji: e.emoji, color: e.color }))
+      : EXPENSE_CATEGORIES;
+
+  const activeCategoryList = txType === 'income' ? INCOME_CATEGORIES : expenseCategoryOptions;
 
   return (
     <div className="animate-in space-y-6">
@@ -286,7 +460,10 @@ export function FinancesPage() {
           <div className="inline-flex items-center rounded-xl border border-line bg-surface p-1">
             <button
               type="button"
-              onClick={() => setMonthKey((m) => shiftMonthKey(m, -1))}
+              onClick={() => {
+                setBudgetNotice(null);
+                setMonthKey((m) => shiftMonthKey(m, -1));
+              }}
               className="btn-ghost p-1.5"
               aria-label="Vorheriger Monat"
             >
@@ -297,7 +474,10 @@ export function FinancesPage() {
             </span>
             <button
               type="button"
-              onClick={() => setMonthKey((m) => shiftMonthKey(m, 1))}
+              onClick={() => {
+                setBudgetNotice(null);
+                setMonthKey((m) => shiftMonthKey(m, 1));
+              }}
               className="btn-ghost p-1.5"
               aria-label="Nächster Monat"
             >
@@ -310,7 +490,7 @@ export function FinancesPage() {
             id="finance-add-tx-btn"
             onClick={() => {
               setTxType('expense');
-              setTxCategory('groceries');
+              setTxCategory(expenseCategoryOptions[0]?.id ?? 'groceries');
               setTxDate(monthKey === currentMonthKey() ? todayIsoDate() : `${monthKey}-01`);
               setTxModalOpen(true);
             }}
@@ -473,7 +653,7 @@ export function FinancesPage() {
               </div>
               <ul className="divide-y divide-line">
                 {transactions.map((tx) => {
-                  const meta = getCategoryMeta(tx.category);
+                  const meta = resolveCategoryDisplay(tx.category);
                   const payer = getMemberById(tx.paidByMemberId);
                   return (
                     <li
@@ -524,79 +704,164 @@ export function FinancesPage() {
         </div>
       )}
 
-      {/* TAB 2: Monthly Budgets */}
+      {/* TAB 2: Monthly Budgets (Per-Month Independent Snapshots) */}
       {tab === 'budgets' && (
-        <form onSubmit={handleSaveBudgets} className="surface-card space-y-5 p-5 sm:p-6">
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <form onSubmit={handleSaveBudgetLimits} className="surface-card space-y-5 p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-base font-bold text-ink">
                 Monatsbudgets für {formatMonthLabel(monthKey)}
               </h2>
               <p className="text-xs text-muted">
-                Lege optionale Obergrenzen pro Ausgaben-Kategorie fest.
+                Alle Einträge gelten nur für {formatMonthLabel(monthKey)} — Bearbeiten oder Löschen
+                verändert andere Monate nicht.
               </p>
             </div>
-            <button type="submit" disabled={budgetSaving} className="btn-primary text-sm">
-              {budgetSaving ? 'Speichere…' : 'Budgets speichern'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="budget-add-entry-btn"
+                onClick={openCreateBudgetModal}
+                disabled={budgetSaving || displayEntries.length >= 30}
+                className="btn-secondary text-sm"
+              >
+                <Plus className="h-4 w-4" />
+                Neues Budget
+              </button>
+              <button type="submit" disabled={budgetSaving} className="btn-primary text-sm">
+                {budgetSaving ? 'Speichere…' : 'Limits speichern'}
+              </button>
+            </div>
           </div>
 
-          {budgetSavedMsg && (
+          {savedEntries === null && prevSavedEntries && prevSavedEntries.length > 0 && (
+            <div className="surface-subtle flex flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-center">
+              <p className="text-xs text-muted">
+                Für <strong>{formatMonthLabel(monthKey)}</strong> wurden noch keine eigenen Budgets
+                gespeichert. Du kannst die Einträge aus{' '}
+                <strong>{formatMonthLabel(prevMonthKey)}</strong> als unabhängige Kopie übernehmen.
+              </p>
+              <button
+                type="button"
+                disabled={budgetSaving}
+                onClick={handleCopyFromPreviousMonth}
+                className="btn-secondary shrink-0 py-1.5 text-xs"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Aus {formatMonthLabel(prevMonthKey)} übernehmen
+              </button>
+            </div>
+          )}
+
+          {budgetNotice && (
             <p className="rounded-xl bg-sage-soft px-3.5 py-2 text-xs font-semibold text-sage">
-              Monatsbudgets wurden gespeichert.
+              {budgetNotice}
             </p>
           )}
 
-          <div className="space-y-4">
-            {EXPENSE_CATEGORIES.map((cat) => {
-              const spent = summary.byCategory.get(cat.id) ?? 0;
-              const limitCents = budget?.limitsByCategory?.[cat.id] ?? 0;
-              const pct = limitCents > 0 ? Math.round((spent / limitCents) * 100) : 0;
-              const barColor =
-                pct > 100 ? 'bg-berry' : pct >= 80 ? 'bg-honey' : 'bg-sage';
+          {displayEntries.length === 0 ? (
+            <div className="surface-subtle flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
+              <p className="text-sm font-semibold text-ink">
+                Keine Budgets für {formatMonthLabel(monthKey)} vorhanden
+              </p>
+              <p className="max-w-md text-xs text-muted">
+                Lege ein eigenes Budget an oder lade die Standard-Kategorien für diesen Monat neu.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={openCreateBudgetModal}
+                  className="btn-primary text-xs"
+                >
+                  <Plus className="h-4 w-4" />
+                  Neues Budget
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaults}
+                  className="btn-secondary text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Standard-Kategorien laden
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {displayEntries.map((entry) => {
+                const spent = summary.byCategory.get(entry.id) ?? 0;
+                const limitCents = entry.limitCents;
+                const pct = limitCents > 0 ? Math.round((spent / limitCents) * 100) : 0;
+                const barColor =
+                  pct > 100 ? 'bg-berry' : pct >= 80 ? 'bg-honey' : 'bg-sage';
 
-              return (
-                <div key={cat.id} className="surface-subtle p-4">
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-lg">{cat.emoji}</span>
-                      <div>
-                        <p className="text-sm font-semibold text-ink">{cat.label}</p>
-                        <p className="tabular-nums text-xs text-muted">
-                          Ausgegeben: <strong>{formatEuro(spent)}</strong>
-                          {limitCents > 0 && ` von ${formatEuro(limitCents)} (${pct} %)`}
-                        </p>
+                return (
+                  <div key={entry.id} className="surface-subtle p-4">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg"
+                          style={{ backgroundColor: `${entry.color}20` }}
+                        >
+                          {entry.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-ink">{entry.label}</p>
+                          <p className="tabular-nums text-xs text-muted">
+                            Ausgegeben: <strong>{formatEuro(spent)}</strong>
+                            {limitCents > 0 && ` von ${formatEuro(limitCents)} (${pct} %)`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label htmlFor={`budget-${entry.id}`} className="text-xs text-muted">
+                          Limit (€):
+                        </label>
+                        <input
+                          id={`budget-${entry.id}`}
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="z. B. 500"
+                          className="input-field tabular-nums w-28 py-1.5 text-right text-sm"
+                          value={budgetDraft[entry.id] ?? ''}
+                          onChange={(e) =>
+                            setBudgetDraft((prev) => ({ ...prev, [entry.id]: e.target.value }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => openEditBudgetModal(entry)}
+                          className="btn-ghost p-1.5 text-muted hover:text-ink"
+                          aria-label={`${entry.label} bearbeiten`}
+                          title="Budget bearbeiten"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBudgetEntry(entry)}
+                          className="btn-ghost p-1.5 text-muted hover:text-berry"
+                          aria-label={`${entry.label} löschen`}
+                          title={`Nur in ${formatMonthLabel(monthKey)} löschen`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <label htmlFor={`budget-${cat.id}`} className="text-xs text-muted">
-                        Limit (€):
-                      </label>
-                      <input
-                        id={`budget-${cat.id}`}
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="z. B. 500"
-                        className="input-field tabular-nums w-28 py-1.5 text-right text-sm"
-                        value={budgetDraft[cat.id] ?? ''}
-                        onChange={(e) =>
-                          setBudgetDraft((prev) => ({ ...prev, [cat.id]: e.target.value }))
-                        }
-                      />
-                    </div>
+                    {limitCents > 0 && (
+                      <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface">
+                        <div
+                          className={`h-full rounded-full transition-all ${barColor}`}
+                          style={{ width: `${Math.min(100, pct)}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
-                  {limitCents > 0 && (
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface">
-                      <div
-                        className={`h-full rounded-full transition-all ${barColor}`}
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </form>
       )}
 
@@ -612,7 +877,11 @@ export function FinancesPage() {
             </div>
             <button
               type="button"
-              onClick={() => setRecModalOpen(true)}
+              onClick={() => {
+                setRecType('expense');
+                setRecCategory(expenseCategoryOptions[0]?.id ?? 'housing');
+                setRecModalOpen(true);
+              }}
               className="btn-primary self-start text-sm sm:self-auto"
             >
               <Plus className="h-4 w-4" />
@@ -627,7 +896,7 @@ export function FinancesPage() {
           ) : (
             <ul className="divide-y divide-line">
               {recurring.map((tpl) => {
-                const meta = getCategoryMeta(tpl.category);
+                const meta = resolveCategoryDisplay(tpl.category);
                 const appliedThisMonth = tpl.lastAppliedMonth === monthKey;
                 return (
                   <li
@@ -679,6 +948,93 @@ export function FinancesPage() {
         </section>
       )}
 
+      {/* Add / Edit Monthly Budget Entry Modal */}
+      <Modal
+        open={budgetModalOpen}
+        onClose={() => setBudgetModalOpen(false)}
+        title={editingEntry ? 'Budget bearbeiten' : 'Neues Monatsbudget'}
+        subtitle={`Gilt nur für ${formatMonthLabel(monthKey)} — frühere Monate bleiben unverändert.`}
+        maxWidth="sm"
+      >
+        <form onSubmit={handleSaveBudgetEntryModal} className="space-y-4">
+          <div>
+            <label htmlFor="budget-entry-label" className="mb-1.5 block text-sm font-medium">
+              Bezeichnung
+            </label>
+            <input
+              id="budget-entry-label"
+              type="text"
+              required
+              maxLength={60}
+              placeholder="z. B. Lebensmittel oder Weihnachtsgeschenke"
+              className="input-field"
+              value={entryLabel}
+              onChange={(e) => setEntryLabel(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="budget-entry-limit" className="mb-1.5 block text-sm font-medium">
+              Monatslimit (€, optional)
+            </label>
+            <input
+              id="budget-entry-limit"
+              type="text"
+              inputMode="decimal"
+              placeholder="z. B. 450,00"
+              className="input-field tabular-nums"
+              value={entryLimit}
+              onChange={(e) => setEntryLimit(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Farbe</span>
+            <div className="flex flex-wrap gap-2">
+              {MEMBER_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setEntryColor(c.hex)}
+                  className={`h-7 w-7 rounded-full ${
+                    entryColor === c.hex ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.label}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Symbol</span>
+            <div className="flex flex-wrap gap-1.5">
+              {BUDGET_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => setEntryEmoji(em)}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg ${
+                    entryEmoji === em ? 'bg-accent-soft ring-2 ring-accent' : 'bg-subtle'
+                  }`}
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setBudgetModalOpen(false)} className="btn-ghost">
+              Abbrechen
+            </button>
+            <button type="submit" disabled={budgetSaving} className="btn-primary">
+              {editingEntry ? 'Für diesen Monat speichern' : 'Budget anlegen'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* New Transaction Modal */}
       <Modal
         open={txModalOpen}
@@ -691,7 +1047,7 @@ export function FinancesPage() {
               type="button"
               onClick={() => {
                 setTxType('expense');
-                setTxCategory('groceries');
+                setTxCategory(expenseCategoryOptions[0]?.id ?? 'groceries');
               }}
               className={`rounded-xl py-2.5 text-sm font-semibold ${
                 txType === 'expense' ? 'bg-berry text-white' : 'bg-subtle text-muted'
@@ -746,7 +1102,7 @@ export function FinancesPage() {
 
           <div>
             <label htmlFor="tx-category" className="mb-1.5 block text-sm font-medium">
-              Kategorie
+              Kategorie / Budget
             </label>
             <select
               id="tx-category"
@@ -803,7 +1159,7 @@ export function FinancesPage() {
               type="button"
               onClick={() => {
                 setRecType('expense');
-                setRecCategory('housing');
+                setRecCategory(expenseCategoryOptions[0]?.id ?? 'housing');
               }}
               className={`rounded-xl py-2 text-sm font-semibold ${
                 recType === 'expense' ? 'bg-berry text-white' : 'bg-subtle text-muted'
@@ -883,7 +1239,7 @@ export function FinancesPage() {
               value={recCategory}
               onChange={(e) => setRecCategory(e.target.value)}
             >
-              {(recType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
+              {(recType === 'income' ? INCOME_CATEGORIES : expenseCategoryOptions).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.emoji} {c.label}
                 </option>

@@ -141,9 +141,18 @@ export interface FinanceTransaction {
   updatedAt: Timestamp;
 }
 
+export interface BudgetEntry {
+  id: string;
+  label: string;
+  emoji: string;
+  color: string;
+  limitCents: number;
+}
+
 export interface FinanceBudget {
   monthKey: string;
   limitsByCategory: Record<string, number>;
+  entries?: BudgetEntry[];
   updatedBy: string;
   updatedAt: Timestamp;
 }

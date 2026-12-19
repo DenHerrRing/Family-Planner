@@ -17,6 +17,7 @@ import {
   generateInviteCode,
   todayIsoDate,
 } from '../lib/format';
+import { buildDefaultBudgetEntries } from './financeService';
 import type {
   AllowanceFrequency,
   FamilyInvite,
@@ -395,15 +396,17 @@ async function seedSampleFamilyData(
     });
   }
 
+  const seedLimits = {
+    groceries: 65000,
+    housing: 155000,
+    kids: 25000,
+    leisure: 18000,
+    mobility: 20000,
+  };
   batch.set(doc(db, 'families', familyId, 'financeBudgets', monthKey), {
     monthKey,
-    limitsByCategory: {
-      groceries: 65000,
-      housing: 155000,
-      kids: 25000,
-      leisure: 18000,
-      mobility: 20000,
-    },
+    limitsByCategory: seedLimits,
+    entries: buildDefaultBudgetEntries(seedLimits),
     updatedBy: creatorUid,
     updatedAt: serverTimestamp(),
   });
