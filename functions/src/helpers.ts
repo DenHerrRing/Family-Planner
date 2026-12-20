@@ -5,6 +5,7 @@ export interface NotificationPreferencesData {
   taskApproval: boolean;
   pinboardReminder: boolean;
   shoppingItem: boolean;
+  bonusTime: boolean;
   dailyReminderTime: string; // HH:MM in 15-min slots (00, 15, 30, 45)
   shoppingCooldownMinutes: number; // 1..60
 }
@@ -16,6 +17,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferencesData = {
   taskApproval: true,
   pinboardReminder: true,
   shoppingItem: true,
+  bonusTime: true,
   dailyReminderTime: '08:00',
   shoppingCooldownMinutes: 10,
 };
@@ -43,6 +45,7 @@ export function normalizeNotificationPrefs(
     taskApproval: raw?.taskApproval ?? DEFAULT_NOTIFICATION_PREFS.taskApproval,
     pinboardReminder: raw?.pinboardReminder ?? DEFAULT_NOTIFICATION_PREFS.pinboardReminder,
     shoppingItem: raw?.shoppingItem ?? DEFAULT_NOTIFICATION_PREFS.shoppingItem,
+    bonusTime: raw?.bonusTime ?? DEFAULT_NOTIFICATION_PREFS.bonusTime,
     dailyReminderTime,
     shoppingCooldownMinutes,
   };
@@ -95,6 +98,73 @@ export function formatEuroCents(cents: number): string {
     style: 'currency',
     currency: 'EUR',
   }).format((cents || 0) / 100);
+}
+
+export function formatBonusMinutes(
+  minutes: number,
+  options?: { signed?: boolean }
+): string {
+  const rounded = Math.round(minutes || 0);
+  const abs = Math.abs(rounded);
+  const hours = Math.floor(abs / 60);
+  const rem = abs % 60;
+
+  let base: string;
+  if (hours > 0 && rem > 0) {
+    base = `${hours} Std. ${rem} Min.`;
+  } else if (hours > 0) {
+    base = `${hours} Std.`;
+  } else {
+    base = `${abs} Min.`;
+  }
+
+  if (options?.signed && rounded !== 0) {
+    return `${rounded > 0 ? '+' : '−'}${base}`;
+  }
+  return rounded < 0 ? `−${base}` : base;
+}
+
+export function buildBonusTimeNotification(params: {
+  type: string;
+  bonusMinutesDelta: number;
+  amountCents: number;
+  description: string;
+  currentBalanceMinutes: number;
+}): { title: string; body: string; url: string } | null {
+  const delta = Math.round(params.bonusMinutesDelta || 0);
+  if (delta === 0) return null;
+
+  const balanceLabel = formatBonusMinutes(Math.max(0, params.currentBalanceMinutes));
+  const cleanDesc = params.description.trim();
+
+  if (params.type === 'task_bonus') {
+    const taskTitle = cleanDesc.replace(/^Bonus:\s*/i, '') || 'deine Aufgabe';
+    const parts = [`+${formatBonusMinutes(Math.abs(delta))} Bonuszeit`];
+    if (params.amountCents > 0) {
+      parts.unshift(`+${formatEuroCents(params.amountCents)}`);
+    }
+    return {
+      title: 'Bonuszeit verdient! 🎉',
+      body: `„${taskTitle}“: ${parts.join(' & ')} gutgeschrieben (Aktuell: ${balanceLabel}).`,
+      url: '/taschengeld',
+    };
+  }
+
+  if (delta < 0 || params.type === 'bonus_time_redeem') {
+    const reason = cleanDesc && cleanDesc !== 'Bonuszeit eingelöst' ? ` (${cleanDesc})` : '';
+    return {
+      title: 'Bonuszeit eingelöst ⏱️',
+      body: `−${formatBonusMinutes(Math.abs(delta))} abgezogen${reason} · Rest: ${balanceLabel}.`,
+      url: '/taschengeld',
+    };
+  }
+
+  const reason = cleanDesc && cleanDesc !== 'Bonuszeit gutgeschrieben' ? ` (${cleanDesc})` : '';
+  return {
+    title: 'Bonuszeit gutgeschrieben! ⏱️',
+    body: `+${formatBonusMinutes(Math.abs(delta))} erhalten${reason} · Aktuell: ${balanceLabel}.`,
+    url: '/taschengeld',
+  };
 }
 
 export function formatGermanIsoDate(isoDate: string): string {

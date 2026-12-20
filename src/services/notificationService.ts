@@ -19,6 +19,7 @@ export const DEFAULT_NOTIFICATION_PREFS: Omit<NotificationPreferences, 'updatedA
   taskApproval: true,
   pinboardReminder: true,
   shoppingItem: true,
+  bonusTime: true,
   dailyReminderTime: '08:00',
   shoppingCooldownMinutes: 10,
 };
@@ -222,6 +223,7 @@ export async function saveNotificationPreferences(
     taskApproval: Boolean(prefs.taskApproval),
     pinboardReminder: Boolean(prefs.pinboardReminder),
     shoppingItem: Boolean(prefs.shoppingItem),
+    bonusTime: Boolean(prefs.bonusTime),
     dailyReminderTime: validTime,
     shoppingCooldownMinutes: clampedCooldown,
     updatedAt: serverTimestamp(),

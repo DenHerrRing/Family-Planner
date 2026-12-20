@@ -35,6 +35,7 @@ rules_version = '2';
 //          - taskApproval: bool
 //          - pinboardReminder: bool
 //          - shoppingItem: bool
+//          - bonusTime: bool
 //          - dailyReminderTime: string (HH:MM, 15-min intervals, 00:00..23:45)
 //          - shoppingCooldownMinutes: int (1..60)
 //          - updatedAt: timestamp
@@ -118,7 +119,7 @@ rules_version = '2';
 //      - dueDate: string (0..20) or null
 //      - recurrence: 'none' | 'daily' | 'weekly' | 'monthly'
 //      - rewardCents: int (0..100000)
-//      - rewardStars: int (0..1000)
+//      - rewardBonusMinutes: int (0..10080) (required on create; on update, legacy rewardStars int 0..1000 also accepted for backwards compatibility)
 //      - requiresApproval: bool
 //      - status: 'open' | 'pending_approval' | 'done'
 //      - completedBy: string (1..128) or null
@@ -185,7 +186,7 @@ rules_version = '2';
 //      - memberId: string (== accountId, 1..128, immutable)
 //      - ownerUid: string (1..128) or null
 //      - balanceCents: int (-10000000..100000000)
-//      - starsBalance: int (0..1000000)
+//      - bonusMinutesBalance: int (0..100000) (required on create; on update, legacy starsBalance int 0..1000000 also accepted for backwards compatibility)
 //      - regularAmountCents: int (0..10000000)
 //      - regularFrequency: 'none' | 'weekly' | 'monthly'
 //      - lastRegularPeriodKey: string (1..20) or null
@@ -194,9 +195,9 @@ rules_version = '2';
 //
 //    14a. Subcollection: .../allowanceAccounts/{accountId}/transactions/{txId}
 //         Fields (all required, immutable ledger):
-//           - type: 'deposit' | 'withdrawal' | 'task_bonus' | 'regular_allowance'
+//           - type: 'deposit' | 'withdrawal' | 'task_bonus' | 'regular_allowance' | 'bonus_time_credit' | 'bonus_time_redeem'
 //           - amountCents: int (-10000000..10000000)
-//           - starsDelta: int (-10000..10000)
+//           - bonusMinutesDelta: int (-10000..10000)
 //           - description: string (1..200)
 //           - taskId: string (1..128) or null
 //           - periodKey: string (1..20) or null
@@ -404,7 +405,7 @@ service cloud.firestore {
     function isValidNotificationPreferences(data) {
       return hasExactFields(data, [
           'enabled', 'taskCreated', 'taskDue', 'taskApproval',
-          'pinboardReminder', 'shoppingItem',
+          'pinboardReminder', 'shoppingItem', 'bonusTime',
           'dailyReminderTime', 'shoppingCooldownMinutes', 'updatedAt'
         ]) &&
         data.enabled is bool &&
@@ -413,6 +414,7 @@ service cloud.firestore {
         data.taskApproval is bool &&
         data.pinboardReminder is bool &&
         data.shoppingItem is bool &&
+        data.bonusTime is bool &&
         data.dailyReminderTime is string &&
         data.dailyReminderTime.size() == 5 &&
         data.dailyReminderTime.matches('^([01][0-9]|2[0-3]):(00|15|30|45)$') &&
@@ -517,20 +519,13 @@ service cloud.firestore {
         data.lastUsedAt is timestamp;
     }
 
-    function isValidTask(data) {
-      return hasExactFields(data, [
-          'title', 'description', 'assigneeMemberId', 'dueDate', 'recurrence',
-          'rewardCents', 'rewardStars', 'requiresApproval', 'status',
-          'completedBy', 'approvedBy', 'completedAt',
-          'createdBy', 'createdAt', 'updatedAt'
-        ]) &&
-        isStringBetween(data.title, 1, 120) &&
+    function isValidTaskCore(data) {
+      return isStringBetween(data.title, 1, 120) &&
         isStringBetween(data.description, 0, 1000) &&
         isNullableId(data.assigneeMemberId) &&
         isNullableString(data.dueDate, 0, 20) &&
         data.recurrence in ['none', 'daily', 'weekly', 'monthly'] &&
         isIntBetween(data.rewardCents, 0, 100000) &&
-        isIntBetween(data.rewardStars, 0, 1000) &&
         data.requiresApproval is bool &&
         data.status in ['open', 'pending_approval', 'done'] &&
         isNullableId(data.completedBy) &&
@@ -539,6 +534,36 @@ service cloud.firestore {
         isValidId(data.createdBy) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidTaskCreate(data) {
+      return hasExactFields(data, [
+          'title', 'description', 'assigneeMemberId', 'dueDate', 'recurrence',
+          'rewardCents', 'rewardBonusMinutes', 'requiresApproval', 'status',
+          'completedBy', 'approvedBy', 'completedAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTaskCore(data) &&
+        isIntBetween(data.rewardBonusMinutes, 0, 10080);
+    }
+
+    function isValidTaskUpdate(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'assigneeMemberId', 'dueDate', 'recurrence',
+          'rewardCents', 'requiresApproval', 'status',
+          'completedBy', 'approvedBy', 'completedAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'assigneeMemberId', 'dueDate', 'recurrence',
+          'rewardCents', 'rewardBonusMinutes', 'rewardStars', 'requiresApproval', 'status',
+          'completedBy', 'approvedBy', 'completedAt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        (('rewardBonusMinutes' in data) || ('rewardStars' in data)) &&
+        (!('rewardBonusMinutes' in data) || isIntBetween(data.rewardBonusMinutes, 0, 10080)) &&
+        (!('rewardStars' in data) || isIntBetween(data.rewardStars, 0, 1000)) &&
+        isValidTaskCore(data);
     }
 
     function isValidNote(data) {
@@ -654,17 +679,11 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    function isValidAllowanceAccount(data, accountId) {
-      return hasExactFields(data, [
-          'memberId', 'ownerUid', 'balanceCents', 'starsBalance',
-          'regularAmountCents', 'regularFrequency', 'lastRegularPeriodKey',
-          'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.memberId) &&
+    function isValidAllowanceAccountCore(data, accountId) {
+      return isValidId(data.memberId) &&
         data.memberId == accountId &&
         isNullableId(data.ownerUid) &&
         isIntBetween(data.balanceCents, -10000000, 100000000) &&
-        isIntBetween(data.starsBalance, 0, 1000000) &&
         isIntBetween(data.regularAmountCents, 0, 10000000) &&
         data.regularFrequency in ['none', 'weekly', 'monthly'] &&
         isNullableString(data.lastRegularPeriodKey, 1, 20) &&
@@ -672,14 +691,44 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAllowanceAccountCreate(data, accountId) {
+      return hasExactFields(data, [
+          'memberId', 'ownerUid', 'balanceCents', 'bonusMinutesBalance',
+          'regularAmountCents', 'regularFrequency', 'lastRegularPeriodKey',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidAllowanceAccountCore(data, accountId) &&
+        isIntBetween(data.bonusMinutesBalance, 0, 100000);
+    }
+
+    function isValidAllowanceAccountUpdate(data, accountId) {
+      return data.keys().hasAll([
+          'memberId', 'ownerUid', 'balanceCents',
+          'regularAmountCents', 'regularFrequency', 'lastRegularPeriodKey',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memberId', 'ownerUid', 'balanceCents', 'bonusMinutesBalance', 'starsBalance',
+          'regularAmountCents', 'regularFrequency', 'lastRegularPeriodKey',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (('bonusMinutesBalance' in data) || ('starsBalance' in data)) &&
+        (!('bonusMinutesBalance' in data) || isIntBetween(data.bonusMinutesBalance, 0, 100000)) &&
+        (!('starsBalance' in data) || isIntBetween(data.starsBalance, 0, 1000000)) &&
+        isValidAllowanceAccountCore(data, accountId);
+    }
+
     function isValidAllowanceTransaction(data) {
       return hasExactFields(data, [
-          'type', 'amountCents', 'starsDelta', 'description',
+          'type', 'amountCents', 'bonusMinutesDelta', 'description',
           'taskId', 'periodKey', 'createdBy', 'createdAt'
         ]) &&
-        data.type in ['deposit', 'withdrawal', 'task_bonus', 'regular_allowance'] &&
+        data.type in [
+          'deposit', 'withdrawal', 'task_bonus', 'regular_allowance',
+          'bonus_time_credit', 'bonus_time_redeem'
+        ] &&
         isIntBetween(data.amountCents, -10000000, 10000000) &&
-        isIntBetween(data.starsDelta, -10000, 10000) &&
+        isIntBetween(data.bonusMinutesDelta, -10000, 10000) &&
         isStringBetween(data.description, 1, 200) &&
         isNullableId(data.taskId) &&
         isNullableString(data.periodKey, 1, 20) &&
@@ -752,7 +801,8 @@ service cloud.firestore {
       let next = request.resource.data;
       let needsReview = prev.requiresApproval == true ||
         prev.rewardCents > 0 ||
-        prev.rewardStars > 0;
+        prev.get('rewardBonusMinutes', 0) > 0 ||
+        prev.get('rewardStars', 0) > 0;
       return isFamilyChild(familyId) &&
         (
           prev.assigneeMemberId == null ||
@@ -1048,13 +1098,13 @@ service cloud.firestore {
       match /tasks/{taskId} {
         allow read: if isFamilyMember(familyId);
 
-        allow create: if isValidTask(request.resource.data) &&
+        allow create: if isValidTaskCreate(request.resource.data) &&
           request.resource.data.createdBy == request.auth.uid && (
           isFamilyParent(familyId) ||
           (
             isFamilyChild(familyId) &&
             request.resource.data.rewardCents == 0 &&
-            request.resource.data.rewardStars == 0 &&
+            request.resource.data.rewardBonusMinutes == 0 &&
             request.resource.data.status == 'open' &&
             request.resource.data.approvedBy == null &&
             request.resource.data.completedBy == null &&
@@ -1062,7 +1112,7 @@ service cloud.firestore {
           )
         );
 
-        allow update: if isValidTask(request.resource.data) &&
+        allow update: if isValidTaskUpdate(request.resource.data) &&
           areImmutableFieldsUnchanged(['createdBy', 'createdAt']) && (
           isFamilyParent(familyId) ||
           isValidChildTaskUpdate(familyId)
@@ -1072,7 +1122,8 @@ service cloud.firestore {
           isFamilyChild(familyId) &&
           resource.data.createdBy == request.auth.uid &&
           resource.data.rewardCents == 0 &&
-          resource.data.rewardStars == 0
+          resource.data.get('rewardBonusMinutes', 0) == 0 &&
+          resource.data.get('rewardStars', 0) == 0
         );
       }
 
@@ -1180,7 +1231,7 @@ service cloud.firestore {
           resource.data.ownerUid == request.auth.uid
         );
 
-        allow create: if isValidAllowanceAccount(request.resource.data, accountId) && (
+        allow create: if isValidAllowanceAccountCreate(request.resource.data, accountId) && (
           // (a) Parent creating account for a managed_child or child
           isFamilyParent(familyId) ||
           // (b) Joining child initializing own zero-balance account in invite batch
@@ -1189,7 +1240,7 @@ service cloud.firestore {
             accountId == request.auth.uid &&
             request.resource.data.ownerUid == request.auth.uid &&
             request.resource.data.balanceCents == 0 &&
-            request.resource.data.starsBalance == 0 &&
+            request.resource.data.bonusMinutesBalance == 0 &&
             request.resource.data.regularAmountCents == 0 &&
             request.resource.data.regularFrequency == 'none' &&
             request.resource.data.lastRegularPeriodKey == null &&
@@ -1201,7 +1252,7 @@ service cloud.firestore {
           )
         );
 
-        allow update: if isValidAllowanceAccount(request.resource.data, accountId) &&
+        allow update: if isValidAllowanceAccountUpdate(request.resource.data, accountId) &&
           areImmutableFieldsUnchanged(['memberId', 'createdAt']) && (
           // (a) Parent updating allowance balance / schedule / ownerUid
           isFamilyParent(familyId) ||

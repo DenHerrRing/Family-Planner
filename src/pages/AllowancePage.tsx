@@ -5,10 +5,11 @@ import {
   ArrowUpRight,
   CalendarCheck,
   CheckCircle2,
+  Clock,
+  Minus,
   PiggyBank,
   Plus,
   Settings2,
-  Sparkles,
   Target,
   Trash2,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import { useFamily } from '../contexts/FamilyContext';
 import { GOAL_EMOJIS } from '../lib/constants';
 import {
   formatAllowancePeriodLabel,
+  formatBonusMinutes,
   formatEuro,
   getCurrentAllowancePeriodKey,
   parseEuroToCents,
@@ -35,6 +37,7 @@ import {
   creditRegularAllowance,
   deleteSavingsGoal,
   recordAllowanceEntry,
+  recordBonusTimeEntry,
   toggleSavingsGoalCompleted,
   updateAllowanceSchedule,
 } from '../services/allowanceService';
@@ -48,6 +51,8 @@ import type {
   SavingsGoal,
 } from '../types/models';
 
+const BONUS_TIME_PRESETS = [15, 30, 45, 60] as const;
+
 export function AllowancePage() {
   const { user } = useAuth();
   const { familyId, childMembers, currentMember, isParent } = useFamily();
@@ -57,11 +62,20 @@ export function AllowancePage() {
   const [transactions, setTransactions] = useState<AllowanceTransaction[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
 
-  // Parent transaction modal
+  // Parent transaction modal (Euro)
   const [entryModal, setEntryModal] = useState<'deposit' | 'withdrawal' | null>(null);
   const [entryAmount, setEntryAmount] = useState('');
   const [entryDesc, setEntryDesc] = useState('');
   const [entrySaving, setEntrySaving] = useState(false);
+
+  // Parent Bonuszeit modal (credit / redeem)
+  const [bonusModal, setBonusModal] = useState<'bonus_time_credit' | 'bonus_time_redeem' | null>(
+    null
+  );
+  const [bonusMinutesInput, setBonusMinutesInput] = useState('30');
+  const [bonusDesc, setBonusDesc] = useState('');
+  const [bonusError, setBonusError] = useState<string | null>(null);
+  const [bonusSaving, setBonusSaving] = useState(false);
 
   // Schedule modal
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -159,6 +173,7 @@ export function AllowancePage() {
   }, [familyId, selectedAccountId]);
 
   const activeAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
+  const activeBonusMinutes = Math.max(0, Math.round(Number(activeAccount?.bonusMinutesBalance ?? 0)));
 
   const memberForAccount = (acc: AllowanceAccount) => {
     return (
@@ -200,6 +215,61 @@ export function AllowancePage() {
       setEntryModal(null);
     } finally {
       setEntrySaving(false);
+    }
+  };
+
+  const openBonusModal = (mode: 'bonus_time_credit' | 'bonus_time_redeem') => {
+    setBonusError(null);
+    setBonusDesc('');
+    if (mode === 'bonus_time_redeem') {
+      const suggested =
+        activeBonusMinutes >= 30
+          ? 30
+          : activeBonusMinutes >= 15
+            ? 15
+            : activeBonusMinutes;
+      setBonusMinutesInput(suggested > 0 ? String(suggested) : '');
+    } else {
+      setBonusMinutesInput('30');
+    }
+    setBonusModal(mode);
+  };
+
+  const handleRecordBonusTime = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!familyId || !activeAccount || !user || !bonusModal) return;
+    const minutes = Math.max(0, Number.parseInt(bonusMinutesInput, 10) || 0);
+    if (minutes <= 0) {
+      setBonusError('Bitte gib mindestens 1 Minute an.');
+      return;
+    }
+    if (bonusModal === 'bonus_time_redeem' && minutes > activeBonusMinutes) {
+      setBonusError(
+        `Es stehen aktuell nur ${formatBonusMinutes(activeBonusMinutes)} Bonuszeit zur Verfügung.`
+      );
+      return;
+    }
+
+    setBonusSaving(true);
+    setBonusError(null);
+    try {
+      await recordBonusTimeEntry({
+        familyId,
+        accountId: activeAccount.id,
+        type: bonusModal,
+        minutes,
+        description: bonusDesc,
+        createdBy: user.uid,
+      });
+      setBonusDesc('');
+      setBonusMinutesInput('30');
+      setBonusModal(null);
+    } catch (err) {
+      setBonusError(
+        err instanceof Error ? err.message : 'Bonuszeit konnte nicht verbucht werden.'
+      );
+    } finally {
+      setBonusSaving(false);
     }
   };
 
@@ -255,8 +325,8 @@ export function AllowancePage() {
           </h1>
           <p className="mt-1 text-sm text-muted">
             {isParent
-              ? 'Verwalte die virtuellen Spardosen, Aufgaben-Boni und Sparziele eurer Kinder.'
-              : 'Dein aktuelles Guthaben, deine gesammelten Sterne und deine Sparziele.'}
+              ? 'Verwalte Taschengeld, Bonuszeit aus Aufgaben und Sparziele eurer Kinder.'
+              : 'Dein aktuelles Taschengeld, deine gesammelte Bonuszeit und deine Sparziele.'}
           </p>
         </div>
 
@@ -289,10 +359,12 @@ export function AllowancePage() {
                     <p className="truncate text-sm font-bold text-ink">
                       {member?.displayName ?? 'Kind'}
                     </p>
-                    <p className="text-xs text-muted">⭐ {acc.starsBalance} Sterne</p>
+                    <p className="tabular-nums text-xs text-muted">
+                      ⏱️ {formatBonusMinutes(acc.bonusMinutesBalance ?? 0)}
+                    </p>
                   </div>
                 </div>
-                <p className="tabular-nums text-lg font-bold text-sage">
+                <p className="tabular-nums shrink-0 text-lg font-bold text-sage">
                   {formatEuro(acc.balanceCents)}
                 </p>
               </button>
@@ -347,72 +419,116 @@ export function AllowancePage() {
             </div>
           )}
 
-          {/* Hero Balance Card */}
-          <section className="surface-card flex flex-col justify-between gap-5 p-6 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-4">
-              <MemberAvatar member={activeMember} size="lg" />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Aktuelles Guthaben · {activeMember?.displayName}
-                </p>
-                <p className="tabular-nums mt-1 text-3xl font-bold text-ink sm:text-4xl">
-                  {formatEuro(activeAccount.balanceCents)}
-                </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1 font-semibold text-honey">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {activeAccount.starsBalance} Sterne
-                  </span>
-                  {activeAccount.regularFrequency !== 'none' && activeAccount.regularAmountCents > 0 && (
-                    <span className="tabular-nums">
-                      Regelmäßig: {formatEuro(activeAccount.regularAmountCents)} /{' '}
-                      {activeAccount.regularFrequency === 'weekly' ? 'Woche' : 'Monat'}
-                    </span>
-                  )}
+          {/* Hero Cards: Taschengeld (€) & Bonuszeit (Min.) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Taschengeld Balance Card */}
+            <section className="surface-card flex flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-7">
+              <div className="flex items-center gap-4">
+                <MemberAvatar member={activeMember} size="lg" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    Taschengeld · {activeMember?.displayName}
+                  </p>
+                  <p className="tabular-nums mt-1 text-3xl font-bold text-ink sm:text-4xl">
+                    {formatEuro(activeAccount.balanceCents)}
+                  </p>
+                  {activeAccount.regularFrequency !== 'none' &&
+                    activeAccount.regularAmountCents > 0 && (
+                      <p className="tabular-nums mt-1.5 text-xs text-muted">
+                        Regelmäßig: {formatEuro(activeAccount.regularAmountCents)} /{' '}
+                        {activeAccount.regularFrequency === 'weekly' ? 'Woche' : 'Monat'}
+                      </p>
+                    )}
                 </div>
               </div>
-            </div>
 
-            {isParent && (
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  id="allowance-deposit-btn"
-                  onClick={() => setEntryModal('deposit')}
-                  className="btn-primary text-sm"
-                >
-                  <ArrowDownLeft className="h-4 w-4" />
-                  Einzahlen
-                </button>
-                <button
-                  type="button"
-                  id="allowance-withdraw-btn"
-                  onClick={() => setEntryModal('withdrawal')}
-                  className="btn-secondary text-sm"
-                >
-                  <ArrowUpRight className="h-4 w-4 text-berry" />
-                  Ausgabe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSchedAmount(
-                      activeAccount.regularAmountCents
-                        ? (activeAccount.regularAmountCents / 100).toFixed(2).replace('.', ',')
-                        : ''
-                    );
-                    setSchedFreq(activeAccount.regularFrequency);
-                    setScheduleOpen(true);
-                  }}
-                  className="btn-ghost p-2"
-                  title="Regelmäßiges Taschengeld einstellen"
-                  aria-label="Regelmäßiges Taschengeld einstellen"
-                >
-                  <Settings2 className="h-4 w-4" />
-                </button>
+              {isParent && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    id="allowance-deposit-btn"
+                    onClick={() => setEntryModal('deposit')}
+                    className="btn-primary text-sm"
+                  >
+                    <ArrowDownLeft className="h-4 w-4" />
+                    Einzahlen
+                  </button>
+                  <button
+                    type="button"
+                    id="allowance-withdraw-btn"
+                    onClick={() => setEntryModal('withdrawal')}
+                    className="btn-secondary text-sm"
+                  >
+                    <ArrowUpRight className="h-4 w-4 text-berry" />
+                    Ausgabe
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSchedAmount(
+                        activeAccount.regularAmountCents
+                          ? (activeAccount.regularAmountCents / 100).toFixed(2).replace('.', ',')
+                          : ''
+                      );
+                      setSchedFreq(activeAccount.regularFrequency);
+                      setScheduleOpen(true);
+                    }}
+                    className="btn-ghost p-2"
+                    title="Regelmäßiges Taschengeld einstellen"
+                    aria-label="Regelmäßiges Taschengeld einstellen"
+                  >
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Bonuszeit Balance Card */}
+            <section className="surface-card flex flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-5">
+              <div className="flex items-start gap-3.5">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-honey-soft text-honey">
+                  <Clock className="h-6 w-6" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                    Bonuszeit · {activeMember?.displayName}
+                  </p>
+                  <p className="tabular-nums mt-1 text-3xl font-bold text-ink">
+                    {formatBonusMinutes(activeBonusMinutes)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {isParent
+                      ? 'Durch Aufgaben gesammelt — direkt hier einlösen oder gutschreiben.'
+                      : 'Durch Aufgaben verdient — deine Eltern können sie für dich einlösen.'}
+                  </p>
+                </div>
               </div>
-            )}
-          </section>
+
+              {isParent && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    id="allowance-bonus-credit-btn"
+                    onClick={() => openBonusModal('bonus_time_credit')}
+                    className="btn-secondary text-sm"
+                  >
+                    <Plus className="h-4 w-4 text-sage" />
+                    Gutschreiben
+                  </button>
+                  <button
+                    type="button"
+                    id="allowance-bonus-redeem-btn"
+                    disabled={activeBonusMinutes <= 0}
+                    onClick={() => openBonusModal('bonus_time_redeem')}
+                    className="btn-primary text-sm"
+                  >
+                    <Minus className="h-4 w-4" />
+                    Einlösen
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
 
           {/* Two Columns: Savings Goals & Ledger */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -522,6 +638,7 @@ export function AllowancePage() {
                 <ul className="divide-y divide-line">
                   {transactions.map((tx) => {
                     const positive = tx.amountCents >= 0;
+                    const bonusDelta = Math.round(Number(tx.bonusMinutesDelta ?? 0));
                     const dateLabel = tx.createdAt?.toDate
                       ? new Intl.DateTimeFormat('de-DE', {
                           day: '2-digit',
@@ -543,6 +660,8 @@ export function AllowancePage() {
                             {dateLabel}
                             {tx.type === 'task_bonus' && ' · Aufgaben-Bonus'}
                             {tx.type === 'regular_allowance' && ' · Regelmäßiges Taschengeld'}
+                            {tx.type === 'bonus_time_credit' && ' · Bonuszeit gutgeschrieben'}
+                            {tx.type === 'bonus_time_redeem' && ' · Bonuszeit eingelöst'}
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
@@ -556,10 +675,13 @@ export function AllowancePage() {
                               {formatEuro(tx.amountCents)}
                             </p>
                           )}
-                          {tx.starsDelta !== 0 && (
-                            <p className="tabular-nums text-xs font-semibold text-honey">
-                              {tx.starsDelta > 0 ? '+' : ''}
-                              {tx.starsDelta} ⭐
+                          {bonusDelta !== 0 && (
+                            <p
+                              className={`tabular-nums text-sm font-bold ${
+                                bonusDelta > 0 ? 'text-honey' : 'text-berry'
+                              }`}
+                            >
+                              ⏱️ {formatBonusMinutes(bonusDelta, { signed: true })}
                             </p>
                           )}
                         </div>
@@ -617,6 +739,130 @@ export function AllowancePage() {
             </button>
             <button type="submit" disabled={entrySaving} className="btn-primary">
               {entrySaving ? 'Verbuche…' : 'Speichern'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Bonuszeit Credit / Redeem Modal */}
+      <Modal
+        open={bonusModal !== null}
+        onClose={() => setBonusModal(null)}
+        title={
+          bonusModal === 'bonus_time_redeem' ? 'Bonuszeit einlösen' : 'Bonuszeit gutschreiben'
+        }
+        subtitle={`${activeMember?.displayName ?? 'Kind'} · Verfügbar: ${formatBonusMinutes(activeBonusMinutes)}`}
+        maxWidth="sm"
+      >
+        <form onSubmit={handleRecordBonusTime} className="space-y-4">
+          {bonusError && (
+            <div className="rounded-xl bg-berry-soft px-3.5 py-2.5 text-xs font-semibold text-berry">
+              {bonusError}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="bonus-minutes-input" className="mb-1.5 block text-sm font-medium">
+              Minuten
+            </label>
+            <div className="relative">
+              <input
+                id="bonus-minutes-input"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                required
+                placeholder="z. B. 30"
+                className="input-field pr-12 tabular-nums"
+                value={bonusMinutesInput}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => {
+                  setBonusError(null);
+                  setBonusMinutesInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted"
+              >
+                Min.
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {BONUS_TIME_PRESETS.map((min) => {
+                const exceeds = bonusModal === 'bonus_time_redeem' && min > activeBonusMinutes;
+                const active = bonusMinutesInput === String(min);
+                return (
+                  <button
+                    key={min}
+                    type="button"
+                    disabled={exceeds}
+                    onClick={() => {
+                      setBonusError(null);
+                      setBonusMinutesInput(String(min));
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                      active
+                        ? 'bg-accent text-white'
+                        : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
+                    }`}
+                  >
+                    {min} Min.
+                  </button>
+                );
+              })}
+
+              {bonusModal === 'bonus_time_redeem' &&
+                activeBonusMinutes > 0 &&
+                !(BONUS_TIME_PRESETS as readonly number[]).includes(activeBonusMinutes) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBonusError(null);
+                      setBonusMinutesInput(String(activeBonusMinutes));
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      bonusMinutesInput === String(activeBonusMinutes)
+                        ? 'bg-accent text-white'
+                        : 'bg-honey-soft text-honey hover:bg-accent-soft hover:text-accent'
+                    }`}
+                  >
+                    Alles ({formatBonusMinutes(activeBonusMinutes)})
+                  </button>
+                )}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="bonus-desc" className="mb-1.5 block text-sm font-medium">
+              Grund (optional)
+            </label>
+            <input
+              id="bonus-desc"
+              type="text"
+              placeholder={
+                bonusModal === 'bonus_time_redeem'
+                  ? 'z. B. Nintendo Switch oder TV'
+                  : 'z. B. Spontan beim Aufräumen geholfen'
+              }
+              className="input-field"
+              value={bonusDesc}
+              onChange={(e) => setBonusDesc(e.target.value)}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setBonusModal(null)} className="btn-ghost">
+              Abbrechen
+            </button>
+            <button type="submit" disabled={bonusSaving} className="btn-primary">
+              {bonusSaving
+                ? 'Verbuche…'
+                : bonusModal === 'bonus_time_redeem'
+                  ? 'Einlösen'
+                  : 'Gutschreiben'}
             </button>
           </div>
         </form>

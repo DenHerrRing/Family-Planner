@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   increment,
   runTransaction,
@@ -9,7 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { formatAllowancePeriodLabel } from '../lib/format';
+import { formatAllowancePeriodLabel, formatBonusMinutes } from '../lib/format';
 import type { AllowanceAccount, AllowanceFrequency } from '../types/models';
 
 export async function recordAllowanceEntry(params: {
@@ -17,13 +18,11 @@ export async function recordAllowanceEntry(params: {
   accountId: string;
   type: 'deposit' | 'withdrawal';
   amountCents: number;
-  starsDelta?: number;
   description: string;
   createdBy: string;
 }): Promise<void> {
   const rawCents = Math.max(0, Math.round(params.amountCents));
   const signedCents = params.type === 'withdrawal' ? -rawCents : rawCents;
-  const starsDelta = Math.round(params.starsDelta ?? 0);
 
   const accountRef = doc(db, 'families', params.familyId, 'allowanceAccounts', params.accountId);
   const txRef = doc(
@@ -35,20 +34,74 @@ export async function recordAllowanceEntry(params: {
     if (!snap.exists()) {
       throw new Error('Taschengeld-Konto wurde nicht gefunden.');
     }
-    const currentStars = (snap.data().starsBalance as number) || 0;
-    const nextStars = Math.max(0, currentStars + starsDelta);
+    const currentMinutes = Math.max(0, Math.round(Number(snap.data().bonusMinutesBalance ?? 0)));
 
     tx.update(accountRef, {
       balanceCents: increment(signedCents),
-      starsBalance: nextStars,
+      bonusMinutesBalance: currentMinutes,
+      starsBalance: deleteField(),
       updatedAt: serverTimestamp(),
     });
 
     tx.set(txRef, {
       type: params.type,
       amountCents: signedCents,
-      starsDelta,
-      description: params.description.trim() || (params.type === 'deposit' ? 'Einzahlung' : 'Ausgabe'),
+      bonusMinutesDelta: 0,
+      description:
+        params.description.trim() || (params.type === 'deposit' ? 'Einzahlung' : 'Ausgabe'),
+      taskId: null,
+      periodKey: null,
+      createdBy: params.createdBy,
+      createdAt: serverTimestamp(),
+    });
+  });
+}
+
+export async function recordBonusTimeEntry(params: {
+  familyId: string;
+  accountId: string;
+  type: 'bonus_time_credit' | 'bonus_time_redeem';
+  minutes: number;
+  description: string;
+  createdBy: string;
+}): Promise<void> {
+  const cleanMinutes = Math.max(0, Math.round(params.minutes));
+  if (cleanMinutes <= 0) return;
+
+  const accountRef = doc(db, 'families', params.familyId, 'allowanceAccounts', params.accountId);
+  const txRef = doc(
+    collection(db, 'families', params.familyId, 'allowanceAccounts', params.accountId, 'transactions')
+  );
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(accountRef);
+    if (!snap.exists()) {
+      throw new Error('Taschengeld-Konto wurde nicht gefunden.');
+    }
+    const currentMinutes = Math.max(0, Math.round(Number(snap.data().bonusMinutesBalance ?? 0)));
+
+    if (params.type === 'bonus_time_redeem' && cleanMinutes > currentMinutes) {
+      throw new Error(
+        `Es stehen aktuell nur ${formatBonusMinutes(currentMinutes)} Bonuszeit zur Verfügung.`
+      );
+    }
+
+    const signedDelta = params.type === 'bonus_time_redeem' ? -cleanMinutes : cleanMinutes;
+    const nextMinutes = Math.max(0, currentMinutes + signedDelta);
+
+    tx.update(accountRef, {
+      bonusMinutesBalance: nextMinutes,
+      starsBalance: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+
+    tx.set(txRef, {
+      type: params.type,
+      amountCents: 0,
+      bonusMinutesDelta: signedDelta,
+      description:
+        params.description.trim() ||
+        (params.type === 'bonus_time_credit' ? 'Bonuszeit gutgeschrieben' : 'Bonuszeit eingelöst'),
       taskId: null,
       periodKey: null,
       createdBy: params.createdBy,
@@ -96,8 +149,12 @@ export async function creditRegularAllowance(params: {
     if (!snap.exists()) return;
     if (snap.data().lastRegularPeriodKey === periodKey) return;
 
+    const currentMinutes = Math.max(0, Math.round(Number(snap.data().bonusMinutesBalance ?? 0)));
+
     tx.update(accountRef, {
       balanceCents: increment(account.regularAmountCents),
+      bonusMinutesBalance: currentMinutes,
+      starsBalance: deleteField(),
       lastRegularPeriodKey: periodKey,
       updatedAt: serverTimestamp(),
     });
@@ -105,7 +162,7 @@ export async function creditRegularAllowance(params: {
     tx.set(txRef, {
       type: 'regular_allowance',
       amountCents: account.regularAmountCents,
-      starsDelta: 0,
+      bonusMinutesDelta: 0,
       description: `Taschengeld ${formatAllowancePeriodLabel(periodKey)}`,
       taskId: null,
       periodKey,

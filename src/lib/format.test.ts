@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clampDayInMonth,
+  formatBonusMinutes,
   formatEuro,
   nextDueDate,
   parseEuroToCents,
@@ -19,6 +20,17 @@ describe('format utilities', () => {
     expect(parseEuroToCents('45.99')).toBe(4599);
     expect(parseEuroToCents('0')).toBe(0);
     expect(parseEuroToCents('abc')).toBe(0);
+  });
+
+  it('formats Bonuszeit minutes cleanly as Min. and Std.', () => {
+    expect(formatBonusMinutes(0)).toBe('0 Min.');
+    expect(formatBonusMinutes(45)).toBe('45 Min.');
+    expect(formatBonusMinutes(60)).toBe('1 Std.');
+    expect(formatBonusMinutes(75)).toBe('1 Std. 15 Min.');
+    expect(formatBonusMinutes(120)).toBe('2 Std.');
+    expect(formatBonusMinutes(30, { signed: true })).toBe('+30 Min.');
+    expect(formatBonusMinutes(-75, { signed: true })).toBe('−1 Std. 15 Min.');
+    expect(formatBonusMinutes(0, { signed: true })).toBe('0 Min.');
   });
 
   it('advances recurring task due dates cleanly', () => {

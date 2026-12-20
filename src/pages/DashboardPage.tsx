@@ -28,6 +28,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useFamily } from '../contexts/FamilyContext';
 import {
   currentMonthKey,
+  formatBonusMinutes,
   formatEuro,
   formatGermanDate,
   formatMonthLabel,
@@ -444,7 +445,7 @@ export function DashboardPage() {
               </div>
             </div>
             <span className="mt-3 inline-flex rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
-              ⭐ {childAccount?.starsBalance ?? 0} Sterne
+              ⏱️ {formatBonusMinutes(childAccount?.bonusMinutesBalance ?? 0)} Bonuszeit
             </span>
           </Link>
         )}
@@ -467,6 +468,7 @@ export function DashboardPage() {
           <div className="space-y-2.5">
             {pendingApprovals.map((task) => {
               const assignee = getMemberById(task.completedBy || task.assigneeMemberId);
+              const bonusMin = task.rewardBonusMinutes ?? 0;
               return (
                 <div
                   key={task.id}
@@ -479,7 +481,7 @@ export function DashboardPage() {
                       <p className="text-xs text-muted">
                         Eingereicht von {assignee?.displayName ?? 'Kind'}
                         {task.rewardCents > 0 && ` · Bonus ${formatEuro(task.rewardCents)}`}
-                        {task.rewardStars > 0 && ` · +${task.rewardStars} ⭐`}
+                        {bonusMin > 0 && ` · +${formatBonusMinutes(bonusMin)} Bonuszeit`}
                       </p>
                     </div>
                   </div>
@@ -547,6 +549,7 @@ export function DashboardPage() {
               {openTasks.slice(0, 5).map((task) => {
                 const assignee = getMemberById(task.assigneeMemberId);
                 const due = formatRelativeDueDate(task.dueDate);
+                const bonusMin = task.rewardBonusMinutes ?? 0;
                 return (
                   <li
                     key={task.id}
@@ -562,10 +565,12 @@ export function DashboardPage() {
                         </p>
                       </div>
                     </div>
-                    {(task.rewardCents > 0 || task.rewardStars > 0) && (
+                    {(task.rewardCents > 0 || bonusMin > 0) && (
                       <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
                         <Sparkles className="h-3 w-3" />
-                        {task.rewardCents > 0 ? formatEuro(task.rewardCents) : `${task.rewardStars} ⭐`}
+                        {task.rewardCents > 0 && formatEuro(task.rewardCents)}
+                        {task.rewardCents > 0 && bonusMin > 0 && ' + '}
+                        {bonusMin > 0 && formatBonusMinutes(bonusMin)}
                       </span>
                     )}
                   </li>

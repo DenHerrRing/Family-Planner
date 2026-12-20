@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useFamily } from '../contexts/FamilyContext';
 import { TASK_RECURRENCE_LABELS } from '../lib/constants';
 import {
+  formatBonusMinutes,
   formatEuro,
   formatRelativeDueDate,
   parseEuroToCents,
@@ -38,6 +39,8 @@ import type { FamilyTask, TaskRecurrence } from '../types/models';
 
 type StatusFilter = 'open' | 'pending_approval' | 'done';
 
+const BONUS_TIME_PRESETS = [15, 30, 45, 60] as const;
+
 export function TasksPage() {
   const { user } = useAuth();
   const { familyId, members, activeMembers, currentMember, isParent, getMemberById } = useFamily();
@@ -55,7 +58,7 @@ export function TasksPage() {
   const [dueDate, setDueDate] = useState<string>(todayIsoDate());
   const [recurrence, setRecurrence] = useState<TaskRecurrence>('none');
   const [rewardEuro, setRewardEuro] = useState('');
-  const [rewardStars, setRewardStars] = useState('');
+  const [rewardBonusMinutes, setRewardBonusMinutes] = useState('');
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -104,7 +107,7 @@ export function TasksPage() {
     setDueDate(todayIsoDate());
     setRecurrence('none');
     setRewardEuro('');
-    setRewardStars('');
+    setRewardBonusMinutes('');
     setRequiresApproval(false);
   };
 
@@ -114,7 +117,7 @@ export function TasksPage() {
     setSaving(true);
     try {
       const rewardCents = isParent ? parseEuroToCents(rewardEuro) : 0;
-      const stars = isParent ? Math.max(0, Number.parseInt(rewardStars, 10) || 0) : 0;
+      const bonusMinutes = isParent ? Math.max(0, Number.parseInt(rewardBonusMinutes, 10) || 0) : 0;
       await createTask(familyId, {
         title,
         description,
@@ -122,8 +125,8 @@ export function TasksPage() {
         dueDate: dueDate || null,
         recurrence,
         rewardCents,
-        rewardStars: stars,
-        requiresApproval: isParent ? requiresApproval || rewardCents > 0 || stars > 0 : false,
+        rewardBonusMinutes: bonusMinutes,
+        requiresApproval: isParent ? requiresApproval || rewardCents > 0 || bonusMinutes > 0 : false,
         createdBy: user.uid,
       });
       resetForm();
@@ -282,7 +285,8 @@ export function TasksPage() {
             const assignee = getMemberById(task.assigneeMemberId);
             const due = formatRelativeDueDate(task.dueDate);
             const busy = busyTaskId === task.id;
-            const hasReward = task.rewardCents > 0 || task.rewardStars > 0;
+            const bonusMin = task.rewardBonusMinutes ?? 0;
+            const hasReward = task.rewardCents > 0 || bonusMin > 0;
             const needsApproval = task.requiresApproval || hasReward;
             const childAllowed = !isParent && canChildInteract(task);
 
@@ -312,8 +316,8 @@ export function TasksPage() {
                         <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-honey-soft px-2.5 py-0.5 text-xs font-semibold text-honey">
                           <Sparkles className="h-3 w-3" />
                           {task.rewardCents > 0 && formatEuro(task.rewardCents)}
-                          {task.rewardCents > 0 && task.rewardStars > 0 && ' + '}
-                          {task.rewardStars > 0 && `${task.rewardStars} ⭐`}
+                          {task.rewardCents > 0 && bonusMin > 0 && ' + '}
+                          {bonusMin > 0 && `⏱️ ${formatBonusMinutes(bonusMin)}`}
                         </span>
                       )}
                     </div>
@@ -537,20 +541,53 @@ export function TasksPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="task-reward-stars" className="mb-1 block text-xs font-medium">
-                    Sterne (⭐)
+                  <label htmlFor="task-reward-bonus-min" className="mb-1 block text-xs font-medium">
+                    Bonuszeit (Min.)
                   </label>
-                  <input
-                    id="task-reward-stars"
-                    type="number"
-                    min="0"
-                    max="100"
-                    placeholder="z. B. 3"
-                    className="input-field tabular-nums"
-                    value={rewardStars}
-                    onChange={(e) => setRewardStars(e.target.value)}
-                  />
+                  <div className="relative">
+                    <input
+                      id="task-reward-bonus-min"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
+                      placeholder="z. B. 30"
+                      className="input-field pr-12 tabular-nums"
+                      value={rewardBonusMinutes}
+                      onChange={(e) =>
+                        setRewardBonusMinutes(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted"
+                    >
+                      Min.
+                    </span>
+                  </div>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-muted">Schnellwahl:</span>
+                {BONUS_TIME_PRESETS.map((min) => {
+                  const active = rewardBonusMinutes === String(min);
+                  return (
+                    <button
+                      key={min}
+                      type="button"
+                      onClick={() =>
+                        setRewardBonusMinutes(active ? '' : String(min))
+                      }
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-accent text-white'
+                          : 'bg-surface text-muted hover:bg-accent-soft hover:text-accent'
+                      }`}
+                    >
+                      +{min} Min.
+                    </button>
+                  );
+                })}
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
                 <input
@@ -559,7 +596,7 @@ export function TasksPage() {
                   checked={
                     requiresApproval ||
                     parseEuroToCents(rewardEuro) > 0 ||
-                    Number(rewardStars) > 0
+                    Number(rewardBonusMinutes) > 0
                   }
                   onChange={(e) => setRequiresApproval(e.target.checked)}
                 />

@@ -15,6 +15,7 @@ import {
   Smartphone,
   Sparkles,
   StickyNote,
+  Timer,
   Trash2,
 } from 'lucide-react';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
@@ -156,6 +157,7 @@ export function NotificationsSettingsPage() {
           taskApproval: data.taskApproval ?? DEFAULT_NOTIFICATION_PREFS.taskApproval,
           pinboardReminder: data.pinboardReminder ?? DEFAULT_NOTIFICATION_PREFS.pinboardReminder,
           shoppingItem: data.shoppingItem ?? DEFAULT_NOTIFICATION_PREFS.shoppingItem,
+          bonusTime: data.bonusTime ?? DEFAULT_NOTIFICATION_PREFS.bonusTime,
           dailyReminderTime:
             typeof data.dailyReminderTime === 'string' &&
             DAILY_REMINDER_TIME_OPTIONS.includes(data.dailyReminderTime)
@@ -598,11 +600,26 @@ export function NotificationsSettingsPage() {
             description={
               isParent
                 ? 'Sofort wenn ein Kind eine Aufgabe zur Eltern-Freigabe einreicht.'
-                : 'Sofort wenn deine eingereichte Aufgabe freigegeben und dein Bonus gutgeschrieben wurde.'
+                : 'Sofort wenn deine eingereichte Aufgabe freigegeben und dein Taschengeld-Bonus gutgeschrieben wurde.'
             }
             checked={prefs.taskApproval}
             disabled={!prefs.enabled}
             onChange={(taskApproval) => setPrefs((p) => ({ ...p, taskApproval }))}
+          />
+
+          <CategoryToggleRow
+            id="pref-bonus-time"
+            icon={Timer}
+            iconClass="bg-honey-soft text-honey"
+            title="Bonuszeit-Aktivitäten"
+            description={
+              isParent
+                ? 'Für Kinder-Konten: Sofort bei Gutschrift (z. B. durch Aufgaben) oder Abzug beim Einlösen von Bonuszeit.'
+                : 'Sofort wenn dir Bonuszeit für eine Aufgabe oder direkt gutgeschrieben oder beim Einlösen abgezogen wird.'
+            }
+            checked={prefs.bonusTime}
+            disabled={!prefs.enabled}
+            onChange={(bonusTime) => setPrefs((p) => ({ ...p, bonusTime }))}
           />
 
           <CategoryToggleRow

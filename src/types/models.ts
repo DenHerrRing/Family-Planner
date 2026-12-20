@@ -95,7 +95,7 @@ export interface FamilyTask {
   dueDate: string | null;
   recurrence: TaskRecurrence;
   rewardCents: number;
-  rewardStars: number;
+  rewardBonusMinutes: number;
   requiresApproval: boolean;
   status: TaskStatus;
   completedBy: string | null;
@@ -178,7 +178,7 @@ export interface AllowanceAccount {
   memberId: string;
   ownerUid: string | null;
   balanceCents: number;
-  starsBalance: number;
+  bonusMinutesBalance: number;
   regularAmountCents: number;
   regularFrequency: AllowanceFrequency;
   lastRegularPeriodKey: string | null;
@@ -190,13 +190,15 @@ export type AllowanceTxType =
   | 'deposit'
   | 'withdrawal'
   | 'task_bonus'
-  | 'regular_allowance';
+  | 'regular_allowance'
+  | 'bonus_time_credit'
+  | 'bonus_time_redeem';
 
 export interface AllowanceTransaction {
   id: string;
   type: AllowanceTxType;
   amountCents: number;
-  starsDelta: number;
+  bonusMinutesDelta: number;
   description: string;
   taskId: string | null;
   periodKey: string | null;
@@ -233,6 +235,7 @@ export interface NotificationPreferences {
   taskApproval: boolean;
   pinboardReminder: boolean;
   shoppingItem: boolean;
+  bonusTime: boolean;
   dailyReminderTime: string; // HH:MM in 15-min steps
   shoppingCooldownMinutes: number; // 1..60
   updatedAt?: Timestamp;

@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   increment,
   runTransaction,
@@ -20,14 +21,14 @@ export interface CreateTaskInput {
   dueDate: string | null;
   recurrence: TaskRecurrence;
   rewardCents: number;
-  rewardStars: number;
+  rewardBonusMinutes: number;
   requiresApproval: boolean;
   createdBy: string;
 }
 
 export async function createTask(familyId: string, input: CreateTaskInput): Promise<string> {
   const rewardCents = Math.max(0, Math.round(input.rewardCents || 0));
-  const rewardStars = Math.max(0, Math.round(input.rewardStars || 0));
+  const rewardBonusMinutes = Math.max(0, Math.round(input.rewardBonusMinutes || 0));
   const ref = await addDoc(collection(db, 'families', familyId, 'tasks'), {
     title: input.title.trim(),
     description: input.description.trim(),
@@ -35,8 +36,8 @@ export async function createTask(familyId: string, input: CreateTaskInput): Prom
     dueDate: input.dueDate || null,
     recurrence: input.recurrence || 'none',
     rewardCents,
-    rewardStars,
-    requiresApproval: input.requiresApproval || rewardCents > 0 || rewardStars > 0,
+    rewardBonusMinutes,
+    requiresApproval: input.requiresApproval || rewardCents > 0 || rewardBonusMinutes > 0,
     status: 'open',
     completedBy: null,
     approvedBy: null,
@@ -60,7 +61,7 @@ export async function updateTask(
       | 'dueDate'
       | 'recurrence'
       | 'rewardCents'
-      | 'rewardStars'
+      | 'rewardBonusMinutes'
       | 'requiresApproval'
     >
   >
@@ -80,7 +81,8 @@ export async function submitTaskByChild(
   task: FamilyTask,
   childUid: string
 ): Promise<void> {
-  const needsApproval = task.requiresApproval || task.rewardCents > 0 || task.rewardStars > 0;
+  const rewardBonusMinutes = Math.max(0, Math.round(Number(task.rewardBonusMinutes ?? 0)));
+  const needsApproval = task.requiresApproval || task.rewardCents > 0 || rewardBonusMinutes > 0;
   const taskRef = doc(db, 'families', familyId, 'tasks', task.id);
 
   if (needsApproval) {
@@ -146,7 +148,7 @@ export async function reopenTask(familyId: string, taskId: string): Promise<void
 
 /**
  * Parent completes or approves a task.
- * Atomically marks done, credits any task bonus to the child's allowance account,
+ * Atomically marks done, credits any Euro or Bonuszeit reward to the child's allowance account,
  * and schedules the next recurring instance if recurrence !== 'none'.
  */
 export async function approveOrCompleteTaskByParent(params: {
@@ -165,7 +167,8 @@ export async function approveOrCompleteTaskByParent(params: {
     ? members.find((m) => m.id === targetMemberId || m.uid === targetMemberId)
     : undefined;
   const allowanceAccountId = targetMember?.allowanceAccountId ?? null;
-  const hasReward = (task.rewardCents > 0 || task.rewardStars > 0) && Boolean(allowanceAccountId);
+  const rewardBonusMinutes = Math.max(0, Math.round(Number(task.rewardBonusMinutes ?? 0)));
+  const hasReward = (task.rewardCents > 0 || rewardBonusMinutes > 0) && Boolean(allowanceAccountId);
 
   const nextDue = nextDueDate(task.dueDate, task.recurrence);
 
@@ -192,16 +195,22 @@ export async function approveOrCompleteTaskByParent(params: {
       });
 
       if (accountSnap.exists()) {
+        const currentMinutes = Math.max(
+          0,
+          Math.round(Number(accountSnap.data().bonusMinutesBalance ?? 0))
+        );
+
         tx.update(accountRef, {
           balanceCents: increment(task.rewardCents),
-          starsBalance: increment(task.rewardStars),
+          bonusMinutesBalance: currentMinutes + rewardBonusMinutes,
+          starsBalance: deleteField(),
           updatedAt: serverTimestamp(),
         });
 
         tx.set(txRef, {
           type: 'task_bonus',
           amountCents: task.rewardCents,
-          starsDelta: task.rewardStars,
+          bonusMinutesDelta: rewardBonusMinutes,
           description: `Bonus: ${task.title}`,
           taskId: task.id,
           periodKey: null,
@@ -219,7 +228,7 @@ export async function approveOrCompleteTaskByParent(params: {
           dueDate: nextDue,
           recurrence: task.recurrence,
           rewardCents: task.rewardCents,
-          rewardStars: task.rewardStars,
+          rewardBonusMinutes,
           requiresApproval: task.requiresApproval,
           status: 'open',
           completedBy: null,
@@ -234,7 +243,7 @@ export async function approveOrCompleteTaskByParent(params: {
     return;
   }
 
-  // No monetary/star allowance transfer needed — simple batch
+  // No monetary/time allowance transfer needed — simple batch
   const batch = writeBatch(db);
   batch.update(taskRef, {
     status: 'done',
@@ -253,7 +262,7 @@ export async function approveOrCompleteTaskByParent(params: {
       dueDate: nextDue,
       recurrence: task.recurrence,
       rewardCents: task.rewardCents,
-      rewardStars: task.rewardStars,
+      rewardBonusMinutes,
       requiresApproval: task.requiresApproval,
       status: 'open',
       completedBy: null,

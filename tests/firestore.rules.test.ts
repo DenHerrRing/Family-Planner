@@ -9,6 +9,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   Timestamp,
+  deleteField,
   doc,
   getDoc,
   increment,
@@ -96,7 +97,7 @@ async function seedFamily() {
       memberId: CHILD_UID,
       ownerUid: CHILD_UID,
       balanceCents: 2000,
-      starsBalance: 5,
+      bonusMinutesBalance: 45,
       regularAmountCents: 500,
       regularFrequency: 'weekly',
       lastRegularPeriodKey: null,
@@ -107,7 +108,7 @@ async function seedFamily() {
       memberId: OTHER_CHILD_UID,
       ownerUid: OTHER_CHILD_UID,
       balanceCents: 1500,
-      starsBalance: 2,
+      bonusMinutesBalance: 15,
       regularAmountCents: 500,
       regularFrequency: 'weekly',
       lastRegularPeriodKey: null,
@@ -147,7 +148,7 @@ async function seedFamily() {
       dueDate: '2026-12-20',
       recurrence: 'weekly',
       rewardCents: 200,
-      rewardStars: 2,
+      rewardBonusMinutes: 30,
       requiresApproval: true,
       status: 'open',
       completedBy: null,
@@ -317,7 +318,7 @@ describe('Family Planner Firestore Security Rules', () => {
       memberId: OUTSIDER_UID,
       ownerUid: OUTSIDER_UID,
       balanceCents: 0,
-      starsBalance: 0,
+      bonusMinutesBalance: 0,
       regularAmountCents: 0,
       regularFrequency: 'none',
       lastRegularPeriodKey: null,
@@ -384,7 +385,7 @@ describe('Family Planner Firestore Security Rules', () => {
     );
   });
 
-  it('isolates pushTokens & notification preferences per user, validates time/cooldown, and locks notificationState', async () => {
+  it('isolates pushTokens & notification preferences per user, validates time/cooldown/bonusTime, and locks notificationState', async () => {
     await seedFamily();
     const now = Timestamp.now();
     const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
@@ -414,7 +415,7 @@ describe('Family Planner Firestore Security Rules', () => {
       })
     );
 
-    // Owner can save valid notification preferences (15-min slot & 1..60 min cooldown)
+    // Owner can save valid notification preferences (15-min slot, 1..60 min cooldown, bonusTime)
     await assertSucceeds(
       setDoc(doc(parentDb, 'users', PARENT_UID, 'preferences', 'notifications'), {
         enabled: true,
@@ -423,8 +424,25 @@ describe('Family Planner Firestore Security Rules', () => {
         taskApproval: true,
         pinboardReminder: true,
         shoppingItem: true,
+        bonusTime: true,
         dailyReminderTime: '07:30',
         shoppingCooldownMinutes: 1,
+        updatedAt: now,
+      })
+    );
+
+    // Child can toggle bonusTime notifications on/off for their own preferences
+    await assertSucceeds(
+      setDoc(doc(childDb, 'users', CHILD_UID, 'preferences', 'notifications'), {
+        enabled: true,
+        taskCreated: true,
+        taskDue: true,
+        taskApproval: true,
+        pinboardReminder: true,
+        shoppingItem: false,
+        bonusTime: false,
+        dailyReminderTime: '08:00',
+        shoppingCooldownMinutes: 10,
         updatedAt: now,
       })
     );
@@ -438,6 +456,7 @@ describe('Family Planner Firestore Security Rules', () => {
         taskApproval: true,
         pinboardReminder: true,
         shoppingItem: true,
+        bonusTime: true,
         dailyReminderTime: '08:05',
         shoppingCooldownMinutes: 10,
         updatedAt: now,
@@ -451,6 +470,7 @@ describe('Family Planner Firestore Security Rules', () => {
         taskApproval: true,
         pinboardReminder: true,
         shoppingItem: true,
+        bonusTime: true,
         dailyReminderTime: '08:00',
         shoppingCooldownMinutes: 0,
         updatedAt: now,
@@ -469,6 +489,94 @@ describe('Family Planner Firestore Security Rules', () => {
     await assertFails(
       setDoc(doc(parentDb, 'users', PARENT_UID, 'notificationState', 'dailyReminder'), {
         lastSentDate: '2026-12-20',
+      })
+    );
+  });
+
+  it('enforces Bonuszeit security rules, non-negative balance, and backwards-compatible legacy stars migration', async () => {
+    await seedFamily();
+    const now = Timestamp.now();
+    const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+
+    // Child cannot create a task with rewardBonusMinutes > 0
+    await assertFails(
+      setDoc(doc(childDb, 'families', FAMILY_ID, 'tasks', 'child_cheat_task'), {
+        title: 'Gratis Spielzeit',
+        description: '',
+        assigneeMemberId: CHILD_UID,
+        dueDate: null,
+        recurrence: 'none',
+        rewardCents: 0,
+        rewardBonusMinutes: 60,
+        requiresApproval: false,
+        status: 'open',
+        completedBy: null,
+        approvedBy: null,
+        completedAt: null,
+        createdBy: CHILD_UID,
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+
+    // Child cannot self-credit bonusMinutesBalance
+    await assertFails(
+      updateDoc(doc(childDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID), {
+        bonusMinutesBalance: 999,
+        updatedAt: now,
+      })
+    );
+
+    // Parent can redeem Bonuszeit down to >= 0 and log bonus_time_redeem transaction
+    const redeemBatch = writeBatch(parentDb);
+    redeemBatch.update(doc(parentDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID), {
+      bonusMinutesBalance: 15,
+      updatedAt: now,
+    });
+    redeemBatch.set(
+      doc(parentDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID, 'transactions', 'redeem_1'),
+      {
+        type: 'bonus_time_redeem',
+        amountCents: 0,
+        bonusMinutesDelta: -30,
+        description: 'Nintendo Switch',
+        taskId: null,
+        periodKey: null,
+        createdBy: PARENT_UID,
+        createdAt: now,
+      }
+    );
+    await assertSucceeds(redeemBatch.commit());
+
+    // Negative bonusMinutesBalance MUST fail even for parents
+    await assertFails(
+      updateDoc(doc(parentDb, 'families', FAMILY_ID, 'allowanceAccounts', CHILD_UID), {
+        bonusMinutesBalance: -15,
+        updatedAt: now,
+      })
+    );
+
+    // Legacy account with starsBalance can be lazily migrated by a parent to bonusMinutesBalance
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'families', FAMILY_ID, 'allowanceAccounts', 'legacy_child'), {
+        memberId: 'legacy_child',
+        ownerUid: null,
+        balanceCents: 1000,
+        starsBalance: 12,
+        regularAmountCents: 0,
+        regularFrequency: 'none',
+        lastRegularPeriodKey: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    await assertSucceeds(
+      updateDoc(doc(parentDb, 'families', FAMILY_ID, 'allowanceAccounts', 'legacy_child'), {
+        bonusMinutesBalance: 30,
+        starsBalance: deleteField(),
+        updatedAt: now,
       })
     );
   });

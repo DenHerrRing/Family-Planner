@@ -16,6 +16,30 @@ export function parseEuroToCents(input: string): number {
   return Math.round(parsed * 100);
 }
 
+export function formatBonusMinutes(
+  minutes: number,
+  options?: { signed?: boolean }
+): string {
+  const rounded = Math.round(minutes || 0);
+  const abs = Math.abs(rounded);
+  const hours = Math.floor(abs / 60);
+  const rem = abs % 60;
+
+  let base: string;
+  if (hours > 0 && rem > 0) {
+    base = `${hours} Std. ${rem} Min.`;
+  } else if (hours > 0) {
+    base = `${hours} Std.`;
+  } else {
+    base = `${abs} Min.`;
+  }
+
+  if (options?.signed && rounded !== 0) {
+    return `${rounded > 0 ? '+' : '−'}${base}`;
+  }
+  return rounded < 0 ? `−${base}` : base;
+}
+
 export function todayIsoDate(): string {
   const now = new Date();
   const y = now.getFullYear();

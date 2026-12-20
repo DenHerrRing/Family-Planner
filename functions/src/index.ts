@@ -5,7 +5,9 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import {
+  buildBonusTimeNotification,
   buildDailySummaryMessage,
+  formatBonusMinutes,
   formatEuroCents,
   formatGermanIsoDate,
   getBerlinDateAndSlot,
@@ -43,7 +45,8 @@ type PreferenceFlag =
   | 'taskDue'
   | 'taskApproval'
   | 'pinboardReminder'
-  | 'shoppingItem';
+  | 'shoppingItem'
+  | 'bonusTime';
 
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
@@ -177,7 +180,7 @@ export const onTaskCreated = onDocumentCreated(
     const assigneeMemberId = (task.assigneeMemberId as string | null) ?? null;
     const dueDate = (task.dueDate as string | null) ?? null;
     const rewardCents = Number(task.rewardCents ?? 0);
-    const rewardStars = Number(task.rewardStars ?? 0);
+    const rewardBonusMinutes = Number(task.rewardBonusMinutes ?? 0);
 
     const members = await getFamilyMembers(familyId);
     const creatorName = members.get(createdBy)?.displayName;
@@ -197,7 +200,7 @@ export const onTaskCreated = onDocumentCreated(
     const extras: string[] = [];
     if (dueDate) extras.push(`Fällig: ${formatGermanIsoDate(dueDate)}`);
     if (rewardCents > 0) extras.push(`Bonus: ${formatEuroCents(rewardCents)}`);
-    else if (rewardStars > 0) extras.push(`+${rewardStars} ⭐`);
+    if (rewardBonusMinutes > 0) extras.push(`Bonuszeit: +${formatBonusMinutes(rewardBonusMinutes)}`);
 
     const bodyParts = [
       creatorName ? `${creatorName}: „${title}“` : `„${title}“`,
@@ -216,7 +219,8 @@ export const onTaskCreated = onDocumentCreated(
 /**
  * 2. Instant push on task approval workflow transitions:
  *    - open -> pending_approval: notify all parents
- *    - pending_approval -> done: notify the child (with bonus details if any)
+ *    - pending_approval -> done: notify the child (with Euro bonus details;
+ *      Bonuszeit pushes are handled by onAllowanceTransactionCreated to avoid duplicates)
  */
 export const onTaskUpdated = onDocumentUpdated(
   {
@@ -262,10 +266,19 @@ export const onTaskUpdated = onDocumentUpdated(
       if (!recipientUid || recipientUid === approvedByUid) return;
 
       const rewardCents = Number(after.rewardCents ?? 0);
-      const rewardStars = Number(after.rewardStars ?? 0);
+      const rewardBonusMinutes = Number(after.rewardBonusMinutes ?? 0);
+
+      // If this task awards Bonuszeit and the child has Bonuszeit notifications enabled,
+      // onAllowanceTransactionCreated sends the single combined Bonuszeit notification.
+      if (rewardBonusMinutes > 0) {
+        const recipientPrefs = await getUserPrefs(recipientUid);
+        if (recipientPrefs.enabled && recipientPrefs.bonusTime) {
+          return;
+        }
+      }
+
       const rewards: string[] = [];
       if (rewardCents > 0) rewards.push(`+${formatEuroCents(rewardCents)}`);
-      if (rewardStars > 0) rewards.push(`+${rewardStars} ⭐`);
 
       const body =
         rewards.length > 0
@@ -480,7 +493,56 @@ export const sendDailyReminders = onSchedule(
 );
 
 /**
- * 5. Callable function so users can verify Android PWA push delivery
+ * 5. Instant push to the child when Bonuszeit is added (task reward or parent credit)
+ *    or deducted (redeemed) on their allowance account.
+ */
+export const onAllowanceTransactionCreated = onDocumentCreated(
+  {
+    document: 'families/{familyId}/allowanceAccounts/{accountId}/transactions/{txId}',
+    region: REGION,
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const { familyId, accountId, txId } = event.params;
+    const tx = snap.data();
+    const bonusMinutesDelta = Math.round(Number(tx.bonusMinutesDelta ?? 0));
+    if (bonusMinutesDelta === 0) return;
+
+    const accountSnap = await db.doc(`families/${familyId}/allowanceAccounts/${accountId}`).get();
+    if (!accountSnap.exists) return;
+
+    const accountData = accountSnap.data();
+    const ownerUid = (accountData?.ownerUid as string | null) ?? null;
+    const createdBy = String(tx.createdBy ?? '');
+    if (!ownerUid || ownerUid === createdBy) return;
+
+    const currentBalanceMinutes = Math.max(
+      0,
+      Math.round(Number(accountData?.bonusMinutesBalance ?? 0))
+    );
+
+    const notification = buildBonusTimeNotification({
+      type: String(tx.type ?? ''),
+      bonusMinutesDelta,
+      amountCents: Math.round(Number(tx.amountCents ?? 0)),
+      description: String(tx.description ?? ''),
+      currentBalanceMinutes,
+    });
+    if (!notification) return;
+
+    await sendPushToEligibleUsers([ownerUid], 'bonusTime', {
+      title: notification.title,
+      body: notification.body,
+      url: notification.url,
+      tag: `bonus-time-${txId}`,
+    });
+  }
+);
+
+/**
+ * 6. Callable function so users can verify Android PWA push delivery
  *    with a single tap from the notification settings page.
  */
 export const sendTestNotification = onCall({ region: REGION }, async (request) => {
