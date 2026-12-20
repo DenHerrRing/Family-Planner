@@ -1,5 +1,12 @@
-const CACHE_NAME = 'family-planner-shell-v9';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE_NAME = 'family-planner-shell-v10';
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  '/icon-192.png',
+  '/notification-badge.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -96,8 +103,8 @@ self.addEventListener('push', (event) => {
 
         return self.registration.showNotification(title, {
           body,
-          icon: '/icon.svg',
-          badge: '/icon.svg',
+          icon: '/icon-192.png',
+          badge: '/notification-badge.png',
           tag,
           renotify: true,
           data: { url },
