@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   Plus,
@@ -43,6 +43,7 @@ export function ShoppingPage() {
   const [itemName, setItemName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [adding, setAdding] = useState(false);
+  const qtyInputRef = useRef<HTMLInputElement>(null);
 
   // New list modal
   const [newListOpen, setNewListOpen] = useState(false);
@@ -115,7 +116,7 @@ export function ShoppingPage() {
     if (!familyId || !selectedListId || !user || !itemName.trim()) return;
     setAdding(true);
     try {
-      const parsedQty = Math.max(1, Math.round(Number.parseFloat(quantity.replace(',', '.')) || 1));
+      const parsedQty = Math.max(1, Number.parseInt(quantity, 10) || 1);
       await addShoppingItem(familyId, selectedListId, {
         name: itemName,
         quantity: parsedQty,
@@ -128,12 +129,15 @@ export function ShoppingPage() {
     }
   };
 
-  const handleQuickAddFrequent = async (freq: FrequentItem) => {
-    if (!familyId || !selectedListId || !user) return;
-    await addShoppingItem(familyId, selectedListId, {
-      name: freq.name,
-      quantity: 1,
-      addedBy: user.uid,
+  const handleSelectFrequent = (freq: FrequentItem) => {
+    setItemName(freq.name);
+    const currentQty = Number.parseInt(quantity, 10);
+    if (!currentQty || currentQty < 1) {
+      setQuantity('1');
+    }
+    requestAnimationFrame(() => {
+      qtyInputRef.current?.focus();
+      qtyInputRef.current?.select();
     });
   };
 
@@ -224,17 +228,23 @@ export function ShoppingPage() {
                   Anzahl
                 </label>
                 <input
+                  ref={qtyInputRef}
                   id="shopping-item-qty"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  step="1"
-                  min="1"
-                  max="999"
+                  pattern="[0-9]*"
+                  enterKeyHint="done"
+                  autoComplete="off"
                   aria-label="Anzahl"
                   title="Anzahl"
-                  className="input-field pr-6 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="input-field pr-6 text-center tabular-nums"
                   value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setQuantity(e.target.value.replace(/\D/g, '').slice(0, 3))}
+                  onBlur={() => {
+                    const n = Number.parseInt(quantity, 10);
+                    if (!n || n < 1) setQuantity('1');
+                  }}
                 />
                 <span
                   aria-hidden="true"
@@ -286,17 +296,25 @@ export function ShoppingPage() {
                     )
                 )
                 .slice(0, 7)
-                .map((freq) => (
-                  <button
-                    key={freq.id}
-                    type="button"
-                    onClick={() => handleQuickAddFrequent(freq)}
-                    className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-accent-soft hover:text-accent"
-                  >
-                    <Plus className="h-3 w-3" />
-                    {freq.name}
-                  </button>
-                ))}
+                .map((freq) => {
+                  const isSelected =
+                    itemName.trim().toLowerCase() === freq.name.toLowerCase();
+                  return (
+                    <button
+                      key={freq.id}
+                      type="button"
+                      onClick={() => handleSelectFrequent(freq)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                        isSelected
+                          ? 'bg-accent-soft text-accent ring-1 ring-accent/30'
+                          : 'bg-subtle text-ink hover:bg-accent-soft hover:text-accent'
+                      }`}
+                    >
+                      <Plus className="h-3 w-3" />
+                      {freq.name}
+                    </button>
+                  );
+                })}
             </div>
           )}
         </form>
