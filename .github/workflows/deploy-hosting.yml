@@ -1,17 +1,27 @@
-name: Deploy Family Planner to Firebase
+name: Deploy App (Firebase Hosting)
 
 on:
   push:
     branches:
       - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - 'firebase.json'
+      - '.github/workflows/deploy-hosting.yml'
   workflow_dispatch:
 
 concurrency:
-  group: firebase-deploy-${{ github.ref }}
+  group: firebase-deploy-hosting-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build_and_deploy:
+  deploy_hosting:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -41,13 +51,6 @@ jobs:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
           VITE_USE_EMULATORS: "false"
 
-      - name: Install & Test Cloud Functions (europe-west3)
-        working-directory: functions
-        run: |
-          npm ci
-          npm run build
-          node --test lib/helpers.test.js
-
       - name: Prepare Firebase credentials
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -60,28 +63,13 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "${RUNNER_TEMP}/firebase-sa.json"
           chmod 600 "${RUNNER_TEMP}/firebase-sa.json"
 
-      - name: Deploy Hosting, Firestore Rules & Indexes to Firebase
+      - name: Deploy Firebase Hosting
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
         run: |
           npx -y firebase-tools@13 deploy \
-            --only hosting,firestore \
-            --project "$FIREBASE_PROJECT_ID" \
-            --non-interactive
-
-      - name: Deploy Cloud Functions (europe-west3) when Web Push VAPID key is configured
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
-        run: |
-          if [ -z "$VITE_FIREBASE_VAPID_KEY" ]; then
-            echo "VITE_FIREBASE_VAPID_KEY secret not set yet — skipping Cloud Functions deploy."
-            exit 0
-          fi
-          npx -y firebase-tools@13 deploy \
-            --only functions \
+            --only hosting \
             --project "$FIREBASE_PROJECT_ID" \
             --non-interactive
 
