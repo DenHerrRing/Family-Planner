@@ -56,6 +56,7 @@ jobs:
           npx -y firebase-tools@latest deploy \
             --only functions \
             --project "$FIREBASE_PROJECT_ID" \
+            --force \
             --non-interactive
 
       - name: Cleanup temporary credentials
