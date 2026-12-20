@@ -1,7 +1,9 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model — Family Planner (Multi-Tenant, Spark Plan)
+// Assumed Data Model — Family Planner (Multi-Tenant, Blaze Plan)
+// Cloud Functions in europe-west3 handle FCM Web Push delivery
+// via Admin SDK (bypassing client security rules).
 // ===============================================================
 //
 // 1. Collection: users/{uid}
@@ -15,6 +17,30 @@ rules_version = '2';
 //      - familyIds: list of string (each 1..128), size <= 10
 //      - createdAt: timestamp (immutable)
 //      - updatedAt: timestamp
+//
+//    1a. Subcollection: users/{uid}/pushTokens/{tokenId} (owner-only)
+//        Document ID: tokenId (16..128 chars)
+//        Fields (all required):
+//          - token: string (20..512, immutable)
+//          - platform: 'android' | 'ios' | 'desktop' | 'other'
+//          - deviceLabel: string (1..100)
+//          - createdAt: timestamp (immutable)
+//          - updatedAt: timestamp
+//
+//    1b. Subcollection: users/{uid}/preferences/{prefId} (owner-only, prefId == 'notifications', no list)
+//        Fields (all required):
+//          - enabled: bool
+//          - taskCreated: bool
+//          - taskDue: bool
+//          - taskApproval: bool
+//          - pinboardReminder: bool
+//          - shoppingItem: bool
+//          - dailyReminderTime: string (HH:MM, 15-min intervals, 00:00..23:45)
+//          - shoppingCooldownMinutes: int (1..60)
+//          - updatedAt: timestamp
+//
+//    1c. Subcollection: users/{uid}/notificationState/{stateId} (server-only, Admin SDK / Cloud Functions)
+//        Client access: denied (read, write: false)
 //
 // 2. Collection: invites/{code}
 //    Document ID: 8-char uppercase invite code (6..16 chars)
@@ -187,6 +213,9 @@ rules_version = '2';
 //           - createdAt: timestamp (immutable)
 //           - updatedAt: timestamp
 //
+// 15. Subcollection: families/{familyId}/notificationState/{stateId} (server-only, Admin SDK / Cloud Functions)
+//     Client access: denied (read, write: false)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -356,6 +385,38 @@ service cloud.firestore {
         isNullableId(data.activeFamilyId) &&
         isValidFamilyIdList(data.familyIds) &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPushToken(data, tokenId) {
+      return isStringBetween(tokenId, 16, 128) &&
+        hasExactFields(data, [
+          'token', 'platform', 'deviceLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        isStringBetween(data.token, 20, 512) &&
+        data.platform is string &&
+        data.platform in ['android', 'ios', 'desktop', 'other'] &&
+        isStringBetween(data.deviceLabel, 1, 100) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPreferences(data) {
+      return hasExactFields(data, [
+          'enabled', 'taskCreated', 'taskDue', 'taskApproval',
+          'pinboardReminder', 'shoppingItem',
+          'dailyReminderTime', 'shoppingCooldownMinutes', 'updatedAt'
+        ]) &&
+        data.enabled is bool &&
+        data.taskCreated is bool &&
+        data.taskDue is bool &&
+        data.taskApproval is bool &&
+        data.pinboardReminder is bool &&
+        data.shoppingItem is bool &&
+        data.dailyReminderTime is string &&
+        data.dailyReminderTime.size() == 5 &&
+        data.dailyReminderTime.matches('^([01][0-9]|2[0-3]):(00|15|30|45)$') &&
+        isIntBetween(data.shoppingCooldownMinutes, 1, 60) &&
         data.updatedAt is timestamp;
     }
 
@@ -741,6 +802,35 @@ service cloud.firestore {
         isValidUser(request.resource.data, uid) &&
         areImmutableFieldsUnchanged(['uid', 'createdAt']);
       allow delete: if false;
+
+      // 1a. User FCM Push Tokens (Strict Owner-Only)
+      match /pushTokens/{tokenId} {
+        allow get, list: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidPushToken(request.resource.data, tokenId);
+        allow update: if isOwner(uid) &&
+          isValidPushToken(request.resource.data, tokenId) &&
+          areImmutableFieldsUnchanged(['token', 'createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      // 1b. User Notification Preferences (Strict Owner-Only, Single Allowed Doc ID)
+      match /preferences/{prefId} {
+        allow get: if isOwner(uid) && prefId == 'notifications';
+        allow list: if false;
+        allow create: if isOwner(uid) &&
+          prefId == 'notifications' &&
+          isValidNotificationPreferences(request.resource.data);
+        allow update: if isOwner(uid) &&
+          prefId == 'notifications' &&
+          isValidNotificationPreferences(request.resource.data);
+        allow delete: if isOwner(uid) && prefId == 'notifications';
+      }
+
+      // 1c. Server-Only User Notification State (Admin SDK / Cloud Functions Only)
+      match /notificationState/{stateId} {
+        allow read, write: if false;
+      }
     }
 
     // ===============================================================
@@ -1177,6 +1267,14 @@ service cloud.firestore {
             isAllowanceAccountOwner(familyId, accountId)
           );
         }
+      }
+
+      // -------------------------------------------------------------
+      // 15. Server-Only Family Notification State (Admin SDK Only)
+      // -------------------------------------------------------------
+
+      match /notificationState/{stateId} {
+        allow read, write: if false;
       }
     }
 

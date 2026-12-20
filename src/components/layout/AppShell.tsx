@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  Bell,
   CheckSquare,
   Coins,
   Home,
@@ -19,6 +20,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { isUsingEmulators } from '../../lib/firebase';
 import { MemberAvatar } from '../ui/MemberAvatar';
 import { BotanicalSprig } from '../ui/BotanicalSprig';
+import { NotificationToast } from '../ui/NotificationToast';
 
 interface NavItem {
   to: string;
@@ -50,6 +52,8 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-canvas text-ink">
+      <NotificationToast />
+
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-line bg-surface lg:flex">
         <div className="flex items-center gap-3 border-b border-line px-5 py-5">
@@ -154,15 +158,27 @@ export function AppShell() {
               {isOnline ? 'Live synchron' : 'Offline-Modus'}
             </span>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="btn-ghost p-1.5"
-              aria-label={theme === 'dark' ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'}
-              title={theme === 'dark' ? 'Heller Modus' : 'Dunkler Modus'}
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+            <div className="flex items-center gap-0.5">
+              <NavLink
+                to="/benachrichtigungen"
+                className={({ isActive }) =>
+                  `btn-ghost p-1.5 ${isActive ? 'bg-accent-soft text-accent' : ''}`
+                }
+                aria-label="Benachrichtigungen"
+                title="Benachrichtigungen"
+              >
+                <Bell className="h-4 w-4" />
+              </NavLink>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="btn-ghost p-1.5"
+                aria-label={theme === 'dark' ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'}
+                title={theme === 'dark' ? 'Heller Modus' : 'Dunkler Modus'}
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           {isUsingEmulators && (
@@ -220,7 +236,17 @@ export function AppShell() {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
+          <NavLink
+            to="/benachrichtigungen"
+            className={({ isActive }) =>
+              `btn-ghost p-2 ${isActive ? 'bg-accent-soft text-accent' : ''}`
+            }
+            aria-label="Benachrichtigungen"
+            title="Benachrichtigungen"
+          >
+            <Bell className="h-4 w-4" />
+          </NavLink>
           <button
             type="button"
             onClick={toggleTheme}

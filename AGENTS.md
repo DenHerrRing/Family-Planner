@@ -14,13 +14,14 @@ Dieses Repository enthält **Family Planner**, eine digitale Familien-Webapp (PW
 
 ## Verbindliche Projektregeln
 
-1. **Firebase Spark-Plan (kostenlos) beibehalten:** Keine Cloud Functions, kein Cloud Storage und kein Firebase App Hosting einführen, sofern der Nutzer nicht ausdrücklich ein Upgrade auf den Blaze-Plan wünscht.
-2. **Region fest auf `europe-west3` (Frankfurt):** Alle regionalen Firebase-/Google-Cloud-Ressourcen (insbesondere Cloud Firestore und ggf. künftige Dienste) sollen immer in **`europe-west3` (Frankfurt)** betrieben werden.
+1. **Firebase-Umfang (Blaze-Plan für FCM Push):** Firebase Auth, Cloud Firestore, klassisches Firebase Hosting, Firebase Cloud Messaging (FCM) und Cloud Functions v2 (in `functions/`, explizit freigegeben für Android-PWA Push-Benachrichtigungen). Kein Cloud Storage und kein Firebase App Hosting ohne ausdrücklichen Wunsch.
+2. **Region fest auf `europe-west3` (Frankfurt):** Alle regionalen Firebase-/Google-Cloud-Ressourcen (Cloud Firestore, Cloud Functions v2 & Cloud Scheduler) laufen immer in **`europe-west3` (Frankfurt)**.
 3. **Strenge Firestore-Validierung beachten:** Alle Regeln in `firestore.rules` nutzen `hasExactFields(...)`. Bei jeder Schema-Änderung müssen TypeScript-Typen (`src/types/models.ts`), Services (`src/services/*`), `firestore.rules` und `tests/firestore.rules.test.ts` gemeinsam aktualisiert werden.
-4. **Rollen- & Mandantentrennung wahren:** Kinder (`role == 'child'`) dürfen niemals `parentNotes`, `financeTransactions`, `financeBudgets`, `financeRecurring` oder fremde `allowanceAccounts` lesen oder Bonus-Aufgaben selbst auf `done` setzen.
+4. **Rollen- & Mandantentrennung wahren:** Kinder (`role == 'child'`) dürfen niemals `parentNotes`, `financeTransactions`, `financeBudgets`, `financeRecurring` oder fremde `allowanceAccounts` lesen oder Bonus-Aufgaben selbst auf `done` setzen. Auch Push-Benachrichtigungen zu `parentNotes` gehen strikt nur an Eltern.
 5. **Sprache & Währung:** UI-Texte auf Deutsch (`de-DE`), Beträge intern immer als Ganzzahl in Euro-Cent (`amountCents`, `balanceCents`, `rewardCents`).
 6. **Verifikation vor Abschluss:**
    - `npm run build` (`tsc -b && vite build`)
    - `npm run lint`
    - `npm test`
+   - `npm --prefix functions run build && node --test functions/lib/helpers.test.js`
    - `npx -y firebase-tools@13 emulators:exec --only firestore --project demo-family-planner "npm run test:rules"`

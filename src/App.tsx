@@ -12,6 +12,7 @@ import { PinboardPage } from './pages/PinboardPage';
 import { FinancesPage } from './pages/FinancesPage';
 import { AllowancePage } from './pages/AllowancePage';
 import { FamilySettingsPage } from './pages/FamilySettingsPage';
+import { NotificationsSettingsPage } from './pages/NotificationsSettingsPage';
 
 function FullScreenSpinner({ message = 'Lade Family Planner…' }: { message?: string }) {
   return (
@@ -71,6 +72,7 @@ function AppRoutes() {
         <Route path="/finanzen" element={<FinancesPage />} />
         <Route path="/taschengeld" element={<AllowancePage />} />
         <Route path="/familie" element={<FamilySettingsPage />} />
+        <Route path="/benachrichtigungen" element={<NotificationsSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

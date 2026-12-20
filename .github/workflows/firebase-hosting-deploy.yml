@@ -23,13 +23,13 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: npm ci
 
-      - name: Run unit tests
+      - name: Run frontend unit tests
         run: npm test
 
-      - name: Typecheck & Build
+      - name: Typecheck & Build frontend
         run: npm run build
         env:
           VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
@@ -38,7 +38,15 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
           VITE_USE_EMULATORS: "false"
+
+      - name: Install & Test Cloud Functions (europe-west3)
+        working-directory: functions
+        run: |
+          npm ci
+          npm run build
+          node --test lib/helpers.test.js
 
       - name: Prepare Firebase credentials
         env:
@@ -59,6 +67,17 @@ jobs:
         run: |
           npx -y firebase-tools@13 deploy \
             --only hosting,firestore \
+            --project "$FIREBASE_PROJECT_ID" \
+            --non-interactive
+
+      - name: Deploy Cloud Functions (europe-west3) when Web Push VAPID key is configured
+        if: ${{ secrets.VITE_FIREBASE_VAPID_KEY != '' }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+        run: |
+          npx -y firebase-tools@13 deploy \
+            --only functions \
             --project "$FIREBASE_PROJECT_ID" \
             --non-interactive
 

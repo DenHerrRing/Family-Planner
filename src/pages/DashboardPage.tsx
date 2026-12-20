@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Bell,
   CheckCircle2,
   CheckSquare,
   Clock,
@@ -12,6 +13,7 @@ import {
   ShoppingCart,
   Sparkles,
   StickyNote,
+  X,
 } from 'lucide-react';
 import {
   collection,
@@ -33,6 +35,11 @@ import {
 } from '../lib/format';
 import { approveOrCompleteTaskByParent } from '../services/taskService';
 import { resolveBudgetEntries } from '../services/financeService';
+import {
+  getNotificationPermissionState,
+  getStoredDeviceTokenId,
+  isPushMessagingSupported,
+} from '../services/notificationService';
 import { MemberAvatar } from '../components/ui/MemberAvatar';
 import { BotanicalSprig } from '../components/ui/BotanicalSprig';
 import type {
@@ -44,6 +51,8 @@ import type {
   SavingsGoal,
   ShoppingList,
 } from '../types/models';
+
+const PUSH_BANNER_DISMISSED_KEY = 'family-planner-push-banner-dismissed';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -58,8 +67,24 @@ export function DashboardPage() {
   const [childAccount, setChildAccount] = useState<AllowanceAccount | null>(null);
   const [childGoals, setChildGoals] = useState<SavingsGoal[]>([]);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [showPushBanner, setShowPushBanner] = useState(false);
 
   const monthKey = currentMonthKey();
+
+  useEffect(() => {
+    let active = true;
+    if (typeof window === 'undefined') return;
+    if (window.localStorage.getItem(PUSH_BANNER_DISMISSED_KEY) === 'true') return;
+    if (getStoredDeviceTokenId()) return;
+    if (getNotificationPermissionState() !== 'default') return;
+
+    isPushMessagingSupported().then((ok) => {
+      if (active && ok) setShowPushBanner(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!familyId) return;
@@ -252,6 +277,42 @@ export function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* One-Time Push Notification Opt-In Hint */}
+      {showPushBanner && (
+        <div className="surface-card flex flex-col justify-between gap-3 bg-accent-soft/55 p-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-accent shadow-xs">
+              <Bell className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-ink">
+                Benachrichtigungen für dein Handy aktivieren
+              </p>
+              <p className="text-xs text-muted">
+                Erhalte Push-Mitteilungen bei neuen oder fälligen Aufgaben — mit eigener Wunsch-Uhrzeit und Cooldown.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <Link to="/benachrichtigungen" className="btn-primary py-1.5 text-xs">
+              Einrichten
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                window.localStorage.setItem(PUSH_BANNER_DISMISSED_KEY, 'true');
+                setShowPushBanner(false);
+              }}
+              className="btn-ghost p-1.5 text-muted"
+              aria-label="Hinweis ausblenden"
+              title="Später erinnern"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Key Metrics Strip (Style 5 circular icon badges + soft pills) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -214,3 +214,26 @@ export interface SavingsGoal {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
+
+export type PushTokenPlatform = 'android' | 'ios' | 'desktop' | 'other';
+
+export interface PushTokenRecord {
+  id: string;
+  token: string;
+  platform: PushTokenPlatform;
+  deviceLabel: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface NotificationPreferences {
+  enabled: boolean;
+  taskCreated: boolean;
+  taskDue: boolean;
+  taskApproval: boolean;
+  pinboardReminder: boolean;
+  shoppingItem: boolean;
+  dailyReminderTime: string; // HH:MM in 15-min steps
+  shoppingCooldownMinutes: number; // 1..60
+  updatedAt?: Timestamp;
+}

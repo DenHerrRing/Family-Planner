@@ -383,4 +383,93 @@ describe('Family Planner Firestore Security Rules', () => {
       })
     );
   });
+
+  it('isolates pushTokens & notification preferences per user, validates time/cooldown, and locks notificationState', async () => {
+    await seedFamily();
+    const now = Timestamp.now();
+    const parentDb = testEnv.authenticatedContext(PARENT_UID).firestore();
+    const childDb = testEnv.authenticatedContext(CHILD_UID).firestore();
+    const tokenId = 'abcdef0123456789abcdef0123456789';
+
+    // Owner can register a valid FCM push token
+    await assertSucceeds(
+      setDoc(doc(parentDb, 'users', PARENT_UID, 'pushTokens', tokenId), {
+        token: 'fcm_example_token_string_1234567890_abcdef',
+        platform: 'android',
+        deviceLabel: 'Android App (PWA)',
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+
+    // Another user cannot read or overwrite someone else's push token
+    await assertFails(getDoc(doc(childDb, 'users', PARENT_UID, 'pushTokens', tokenId)));
+    await assertFails(
+      setDoc(doc(childDb, 'users', PARENT_UID, 'pushTokens', tokenId), {
+        token: 'fcm_spoofed_token_string_1234567890_abcdef',
+        platform: 'android',
+        deviceLabel: 'Spoofed',
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+
+    // Owner can save valid notification preferences (15-min slot & 1..60 min cooldown)
+    await assertSucceeds(
+      setDoc(doc(parentDb, 'users', PARENT_UID, 'preferences', 'notifications'), {
+        enabled: true,
+        taskCreated: true,
+        taskDue: true,
+        taskApproval: true,
+        pinboardReminder: true,
+        shoppingItem: true,
+        dailyReminderTime: '07:30',
+        shoppingCooldownMinutes: 1,
+        updatedAt: now,
+      })
+    );
+
+    // Invalid time slot (not on 15-min boundary) or cooldown < 1 MUST fail
+    await assertFails(
+      setDoc(doc(parentDb, 'users', PARENT_UID, 'preferences', 'notifications'), {
+        enabled: true,
+        taskCreated: true,
+        taskDue: true,
+        taskApproval: true,
+        pinboardReminder: true,
+        shoppingItem: true,
+        dailyReminderTime: '08:05',
+        shoppingCooldownMinutes: 10,
+        updatedAt: now,
+      })
+    );
+    await assertFails(
+      setDoc(doc(parentDb, 'users', PARENT_UID, 'preferences', 'notifications'), {
+        enabled: true,
+        taskCreated: true,
+        taskDue: true,
+        taskApproval: true,
+        pinboardReminder: true,
+        shoppingItem: true,
+        dailyReminderTime: '08:00',
+        shoppingCooldownMinutes: 0,
+        updatedAt: now,
+      })
+    );
+
+    // Cross-user preference read MUST fail
+    await assertFails(getDoc(doc(childDb, 'users', PARENT_UID, 'preferences', 'notifications')));
+
+    // Server-only notificationState collections MUST deny all client reads/writes
+    await assertFails(
+      setDoc(doc(parentDb, 'families', FAMILY_ID, 'notificationState', 'shopping_list1_parent'), {
+        lastSentAt: now,
+      })
+    );
+    await assertFails(
+      setDoc(doc(parentDb, 'users', PARENT_UID, 'notificationState', 'dailyReminder'), {
+        lastSentDate: '2026-12-20',
+      })
+    );
+  });
 });

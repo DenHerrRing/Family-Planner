@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
+  Bell,
   Check,
   Copy,
   KeyRound,
@@ -256,6 +258,31 @@ export function FamilySettingsPage() {
           </button>
         </div>
       </form>
+
+      {/* Push Notifications Settings Entry */}
+      <section className="surface-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <Bell className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-base font-bold text-ink">
+              Benachrichtigungen & Erinnerungen
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              Android-Push aktivieren, persönliche Erinnerungszeit (z. B. 08:00 Uhr),
+              Einkaufslisten-Cooldown (1–60 Min.) und einzelne Kategorien festlegen.
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/benachrichtigungen"
+          className="btn-secondary shrink-0 self-end text-sm sm:self-auto"
+        >
+          Einstellungen öffnen
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </section>
 
       {/* Family Members */}
       <section className="surface-card space-y-4 p-5 sm:p-6">
