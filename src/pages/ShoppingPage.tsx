@@ -218,27 +218,9 @@ export function ShoppingPage() {
       {selectedListId && (
         <form onSubmit={handleAddItem} className="surface-card p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <label htmlFor="shopping-item-name" className="sr-only">
-                Artikelname
-              </label>
-              <input
-                id="shopping-item-name"
-                type="text"
-                required
-                placeholder="Was wird gebraucht? (z. B. Hafermilch)"
-                className="input-field"
-                value={itemName}
-                onChange={(e) => setItemName(e.target.value)}
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 sm:shrink-0">
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="shopping-item-qty"
-                  className="text-xs font-medium text-muted"
-                >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <div className="relative w-20 shrink-0">
+                <label htmlFor="shopping-item-qty" className="sr-only">
                   Anzahl
                 </label>
                 <input
@@ -249,22 +231,44 @@ export function ShoppingPage() {
                   min="1"
                   max="999"
                   aria-label="Anzahl"
-                  className="input-field w-20 text-center tabular-nums"
+                  title="Anzahl"
+                  className="input-field pr-6 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                 />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted"
+                >
+                  ×
+                </span>
               </div>
 
-              <button
-                type="submit"
-                id="shopping-add-btn"
-                disabled={adding}
-                className="btn-primary shrink-0"
-              >
-                <Plus className="h-4 w-4" />
-                Hinzufügen
-              </button>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="shopping-item-name" className="sr-only">
+                  Artikelname
+                </label>
+                <input
+                  id="shopping-item-name"
+                  type="text"
+                  required
+                  placeholder="Was wird gebraucht? (z. B. Hafermilch)"
+                  className="input-field"
+                  value={itemName}
+                  onChange={(e) => setItemName(e.target.value)}
+                />
+              </div>
             </div>
+
+            <button
+              type="submit"
+              id="shopping-add-btn"
+              disabled={adding}
+              className="btn-primary shrink-0 self-end sm:self-auto"
+            >
+              <Plus className="h-4 w-4" />
+              Hinzufügen
+            </button>
           </div>
 
           {/* Frequent Items Chips */}
@@ -306,121 +310,136 @@ export function ShoppingPage() {
           description="Füge oben deinen ersten Artikel hinzu oder tippe auf einen häufigen Vorschlag."
         />
       ) : (
-        <div className="space-y-4">
-          {openItems.length > 0 && (
-            <section className="surface-card overflow-hidden">
-              <div className="flex items-center justify-between border-b border-line bg-subtle/50 px-4 py-2.5">
-                <h2 className="text-sm font-bold text-ink">Offen</h2>
-                <span className="tabular-nums text-xs font-semibold text-muted">
-                  {openItems.length}
-                </span>
-              </div>
-              <ul className="divide-y divide-line">
-                {openItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/35"
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        familyId && selectedListId && user
-                          ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
-                          : undefined
-                      }
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    >
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-muted/40 transition-colors hover:border-accent" />
-                      <span className="truncate text-sm font-medium text-ink">{item.name}</span>
-                      {item.quantity !== 1 && (
-                        <span className="tabular-nums shrink-0 rounded-md bg-subtle px-2 py-0.5 text-xs font-semibold text-muted">
-                          {item.quantity}×
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        familyId && selectedListId
-                          ? deleteShoppingItem(familyId, selectedListId, item.id)
-                          : undefined
-                      }
-                      className="btn-ghost p-1.5 text-muted hover:text-berry"
-                      aria-label={`${item.name} entfernen`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+        (() => {
+          const hasQuantityColumn = items.some((i) => i.quantity !== 1);
+          return (
+            <div className="space-y-4">
+              {openItems.length > 0 && (
+                <section className="surface-card overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-line bg-subtle/50 px-4 py-2.5">
+                    <h2 className="text-sm font-bold text-ink">Offen</h2>
+                    <span className="tabular-nums text-xs font-semibold text-muted">
+                      {openItems.length}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {openItems.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/35"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            familyId && selectedListId && user
+                              ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
+                              : undefined
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-muted/40 transition-colors hover:border-accent" />
+                          {hasQuantityColumn && (
+                            <span className="inline-flex w-10 shrink-0 items-center justify-center">
+                              {item.quantity !== 1 && (
+                                <span className="tabular-nums rounded-md bg-subtle px-1.5 py-0.5 text-xs font-semibold text-muted">
+                                  {item.quantity}×
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          <span className="truncate text-sm font-medium text-ink">
+                            {item.name}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            familyId && selectedListId
+                              ? deleteShoppingItem(familyId, selectedListId, item.id)
+                              : undefined
+                          }
+                          className="btn-ghost p-1.5 text-muted hover:text-berry"
+                          aria-label={`${item.name} entfernen`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
-          {/* Checked Items Section */}
-          {checkedItems.length > 0 && (
-            <section className="surface-card overflow-hidden opacity-85">
-              <div className="flex items-center justify-between border-b border-line bg-subtle/50 px-4 py-2.5">
-                <h2 className="text-sm font-semibold text-muted">
-                  Erledigt ({checkedItems.length})
-                </h2>
-                <button
-                  type="button"
-                  id="shopping-clear-checked-btn"
-                  onClick={() =>
-                    familyId && selectedListId
-                      ? clearCheckedShoppingItems(familyId, selectedListId, checkedItems)
-                      : undefined
-                  }
-                  className="text-xs font-semibold text-berry hover:underline"
-                >
-                  Erledigte aufräumen
-                </button>
-              </div>
-              <ul className="divide-y divide-line">
-                {checkedItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5"
-                  >
+              {/* Checked Items Section */}
+              {checkedItems.length > 0 && (
+                <section className="surface-card overflow-hidden opacity-85">
+                  <div className="flex items-center justify-between border-b border-line bg-subtle/50 px-4 py-2.5">
+                    <h2 className="text-sm font-semibold text-muted">
+                      Erledigt ({checkedItems.length})
+                    </h2>
                     <button
                       type="button"
-                      onClick={() =>
-                        familyId && selectedListId && user
-                          ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
-                          : undefined
-                      }
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    >
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sage text-white">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                      <span className="truncate text-sm text-muted line-through">
-                        {item.name}
-                      </span>
-                      {item.quantity !== 1 && (
-                        <span className="tabular-nums shrink-0 text-xs text-muted">
-                          {item.quantity}×
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
+                      id="shopping-clear-checked-btn"
                       onClick={() =>
                         familyId && selectedListId
-                          ? deleteShoppingItem(familyId, selectedListId, item.id)
+                          ? clearCheckedShoppingItems(familyId, selectedListId, checkedItems)
                           : undefined
                       }
-                      className="btn-ghost p-1 text-muted hover:text-berry"
-                      aria-label={`${item.name} löschen`}
+                      className="text-xs font-semibold text-berry hover:underline"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      Erledigte aufräumen
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {checkedItems.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            familyId && selectedListId && user
+                              ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
+                              : undefined
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sage text-white">
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                          {hasQuantityColumn && (
+                            <span className="inline-flex w-10 shrink-0 items-center justify-center">
+                              {item.quantity !== 1 && (
+                                <span className="tabular-nums rounded-md bg-subtle px-1.5 py-0.5 text-xs font-medium text-muted">
+                                  {item.quantity}×
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          <span className="truncate text-sm text-muted line-through">
+                            {item.name}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            familyId && selectedListId
+                              ? deleteShoppingItem(familyId, selectedListId, item.id)
+                              : undefined
+                          }
+                          className="btn-ghost p-1 text-muted hover:text-berry"
+                          aria-label={`${item.name} löschen`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          );
+        })()
       )}
 
       {/* Create Shopping List Modal */}
