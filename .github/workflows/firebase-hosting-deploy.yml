@@ -71,11 +71,15 @@ jobs:
             --non-interactive
 
       - name: Deploy Cloud Functions (europe-west3) when Web Push VAPID key is configured
-        if: ${{ secrets.VITE_FIREBASE_VAPID_KEY != '' }}
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
           FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
         run: |
+          if [ -z "$VITE_FIREBASE_VAPID_KEY" ]; then
+            echo "VITE_FIREBASE_VAPID_KEY secret not set yet — skipping Cloud Functions deploy."
+            exit 0
+          fi
           npx -y firebase-tools@13 deploy \
             --only functions \
             --project "$FIREBASE_PROJECT_ID" \
