@@ -17,11 +17,6 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useFamily } from '../contexts/FamilyContext';
 import {
-  SHOPPING_CATEGORIES,
-  SHOPPING_UNITS,
-  getShoppingCategoryMeta,
-} from '../lib/constants';
-import {
   addShoppingItem,
   clearCheckedShoppingItems,
   createShoppingList,
@@ -47,8 +42,6 @@ export function ShoppingPage() {
   // Quick-add form
   const [itemName, setItemName] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [unit, setUnit] = useState<string>('Stk.');
-  const [category, setCategory] = useState<string>('produce');
   const [adding, setAdding] = useState(false);
 
   // New list modal
@@ -117,30 +110,15 @@ export function ShoppingPage() {
   const openItems = useMemo(() => items.filter((i) => !i.checked), [items]);
   const checkedItems = useMemo(() => items.filter((i) => i.checked), [items]);
 
-  const groupedOpenItems = useMemo(() => {
-    const groups = new Map<string, ShoppingItem[]>();
-    for (const item of openItems) {
-      const cat = item.category || 'other';
-      const arr = groups.get(cat) ?? [];
-      arr.push(item);
-      groups.set(cat, arr);
-    }
-    return SHOPPING_CATEGORIES.map((cat) => ({
-      ...cat,
-      items: groups.get(cat.id) ?? [],
-    })).filter((g) => g.items.length > 0);
-  }, [openItems]);
-
   const handleAddItem = async (e: FormEvent) => {
     e.preventDefault();
     if (!familyId || !selectedListId || !user || !itemName.trim()) return;
     setAdding(true);
     try {
+      const parsedQty = Math.max(1, Math.round(Number.parseFloat(quantity.replace(',', '.')) || 1));
       await addShoppingItem(familyId, selectedListId, {
         name: itemName,
-        quantity: Number.parseFloat(quantity.replace(',', '.')) || 1,
-        unit,
-        category,
+        quantity: parsedQty,
         addedBy: user.uid,
       });
       setItemName('');
@@ -155,8 +133,6 @@ export function ShoppingPage() {
     await addShoppingItem(familyId, selectedListId, {
       name: freq.name,
       quantity: 1,
-      unit: freq.defaultUnit || 'Stk.',
-      category: freq.defaultCategory || 'other',
       addedBy: user.uid,
     });
   };
@@ -241,8 +217,8 @@ export function ShoppingPage() {
       {/* Quick Add Form */}
       {selectedListId && (
         <form onSubmit={handleAddItem} className="surface-card p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <div className="sm:col-span-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
               <label htmlFor="shopping-item-name" className="sr-only">
                 Artikelname
               </label>
@@ -257,57 +233,36 @@ export function ShoppingPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:col-span-3">
-              <input
-                id="shopping-item-qty"
-                type="number"
-                step="any"
-                min="0.1"
-                aria-label="Menge"
-                className="input-field tabular-nums"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-              />
-              <select
-                id="shopping-item-unit"
-                aria-label="Einheit"
-                className="input-field"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              >
-                {SHOPPING_UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="flex items-center justify-end gap-2.5 sm:shrink-0">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="shopping-item-qty"
+                  className="text-xs font-medium text-muted"
+                >
+                  Anzahl
+                </label>
+                <input
+                  id="shopping-item-qty"
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="1"
+                  max="999"
+                  aria-label="Anzahl"
+                  className="input-field w-20 text-center tabular-nums"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+              </div>
 
-            <div className="sm:col-span-2">
-              <select
-                id="shopping-item-category"
-                aria-label="Kategorie"
-                className="input-field"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {SHOPPING_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.emoji} {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
               <button
                 type="submit"
                 id="shopping-add-btn"
                 disabled={adding}
-                className="btn-primary w-full"
+                className="btn-primary shrink-0"
               >
                 <Plus className="h-4 w-4" />
-                Dazu
+                Hinzufügen
               </button>
             </div>
           </div>
@@ -343,7 +298,7 @@ export function ShoppingPage() {
         </form>
       )}
 
-      {/* Open Items Grouped by Category */}
+      {/* Open & Checked Items */}
       {openItems.length === 0 && checkedItems.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="h-6 w-6" />}
@@ -352,19 +307,16 @@ export function ShoppingPage() {
         />
       ) : (
         <div className="space-y-4">
-          {groupedOpenItems.map((group) => (
-            <section key={group.id} className="surface-card overflow-hidden">
+          {openItems.length > 0 && (
+            <section className="surface-card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line bg-subtle/50 px-4 py-2.5">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-ink">
-                  <span>{group.emoji}</span>
-                  <span>{group.label}</span>
-                </h2>
+                <h2 className="text-sm font-bold text-ink">Offen</h2>
                 <span className="tabular-nums text-xs font-semibold text-muted">
-                  {group.items.length}
+                  {openItems.length}
                 </span>
               </div>
               <ul className="divide-y divide-line">
-                {group.items.map((item) => (
+                {openItems.map((item) => (
                   <li
                     key={item.id}
                     className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-subtle/35"
@@ -380,9 +332,11 @@ export function ShoppingPage() {
                     >
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-muted/40 transition-colors hover:border-accent" />
                       <span className="truncate text-sm font-medium text-ink">{item.name}</span>
-                      <span className="tabular-nums shrink-0 rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-muted">
-                        {item.quantity} {item.unit}
-                      </span>
+                      {item.quantity !== 1 && (
+                        <span className="tabular-nums shrink-0 rounded-md bg-subtle px-2 py-0.5 text-xs font-semibold text-muted">
+                          {item.quantity}×
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -400,7 +354,7 @@ export function ShoppingPage() {
                 ))}
               </ul>
             </section>
-          ))}
+          )}
 
           {/* Checked Items Section */}
           {checkedItems.length > 0 && (
@@ -423,47 +377,46 @@ export function ShoppingPage() {
                 </button>
               </div>
               <ul className="divide-y divide-line">
-                {checkedItems.map((item) => {
-                  const meta = getShoppingCategoryMeta(item.category);
-                  return (
-                    <li
-                      key={item.id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5"
+                {checkedItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        familyId && selectedListId && user
+                          ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
+                          : undefined
+                      }
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          familyId && selectedListId && user
-                            ? toggleShoppingItem(familyId, selectedListId, item, user.uid)
-                            : undefined
-                        }
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sage text-white">
-                          <Check className="h-3.5 w-3.5" />
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sage text-white">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="truncate text-sm text-muted line-through">
+                        {item.name}
+                      </span>
+                      {item.quantity !== 1 && (
+                        <span className="tabular-nums shrink-0 text-xs text-muted">
+                          {item.quantity}×
                         </span>
-                        <span className="truncate text-sm text-muted line-through">
-                          {item.name}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {meta.emoji} {item.quantity} {item.unit}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          familyId && selectedListId
-                            ? deleteShoppingItem(familyId, selectedListId, item.id)
-                            : undefined
-                        }
-                        className="btn-ghost p-1 text-muted hover:text-berry"
-                        aria-label={`${item.name} löschen`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  );
-                })}
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        familyId && selectedListId
+                          ? deleteShoppingItem(familyId, selectedListId, item.id)
+                          : undefined
+                      }
+                      className="btn-ghost p-1 text-muted hover:text-berry"
+                      aria-label={`${item.name} löschen`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
               </ul>
             </section>
           )}

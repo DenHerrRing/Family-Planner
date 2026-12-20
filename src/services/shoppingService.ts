@@ -47,19 +47,22 @@ export async function addShoppingItem(
   params: {
     name: string;
     quantity: number;
-    unit: string;
-    category: string;
+    unit?: string;
+    category?: string;
     addedBy: string;
   }
 ): Promise<void> {
   const cleanName = params.name.trim();
   if (!cleanName) return;
 
+  const cleanUnit = (params.unit ?? '').trim();
+  const cleanCategory = params.category || 'other';
+
   await addDoc(collection(db, 'families', familyId, 'shoppingLists', listId, 'items'), {
     name: cleanName,
     quantity: Math.max(0.1, Number(params.quantity) || 1),
-    unit: params.unit.trim(),
-    category: params.category || 'other',
+    unit: cleanUnit,
+    category: cleanCategory,
     checked: false,
     checkedBy: null,
     addedBy: params.addedBy,
@@ -76,8 +79,8 @@ export async function addShoppingItem(
     if (existing.exists()) {
       await updateDoc(freqRef, {
         name: cleanName,
-        defaultCategory: params.category || 'other',
-        defaultUnit: params.unit.trim(),
+        defaultCategory: cleanCategory,
+        defaultUnit: cleanUnit,
         useCount: increment(1),
         lastUsedAt: serverTimestamp(),
       });
@@ -85,8 +88,8 @@ export async function addShoppingItem(
       await setDoc(freqRef, {
         name: cleanName,
         normalizedName,
-        defaultCategory: params.category || 'other',
-        defaultUnit: params.unit.trim(),
+        defaultCategory: cleanCategory,
+        defaultUnit: cleanUnit,
         useCount: 1,
         lastUsedAt: serverTimestamp(),
       });
